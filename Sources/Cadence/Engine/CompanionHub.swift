@@ -20,6 +20,8 @@ struct ConnectedPhone: Identifiable, Equatable {
     var id: String
     var name: String
     var displaying: Bool
+    /// How it's connected: the network when it has a network channel open, else Bluetooth.
+    var transport: CompanionTransportKind = .network
     /// When it said hello, or last started displaying: the newest one takes the media keys.
     var since = Date()
 }
@@ -110,7 +112,7 @@ final class CompanionHub {
     @ObservationIgnored private var pendingExpiry: Timer?
     /// The key id of the pairing code on show, nil once it's used, cancelled or expired.
     private(set) var pendingKeyID: String?
-    @ObservationIgnored private var channels: [ObjectIdentifier: (channel: CompanionChannel, phoneID: String?)] = [:]
+    @ObservationIgnored private var channels: [ObjectIdentifier: (channel: CompanionChannel, phoneID: String?, kind: CompanionTransportKind)] = [:]
     /// What's gone over the link with each phone since Cadence opened (Settings → iPhone → Advanced).
     let traffic = LinkTrafficStore()
     /// Traffic on a channel before its phone has said who it is; it joins that phone's log after
@@ -368,9 +370,9 @@ final class CompanionHub {
     private func accept(_ transport: CompanionTransport) {
         let channel = CompanionChannel(transport: transport)
         let id = ObjectIdentifier(channel)
-        channels[id] = (channel, nil)
-        channel.onMessage = { [weak self] message in self?.handle(message, from: id) }
         let kind = transport.kind
+        channels[id] = (channel, nil, kind)
+        channel.onMessage = { [weak self] message in self?.handle(message, from: id) }
         channel.onTraffic = { [weak self] message, direction, bytes in
             guard let self else { return }
             if let phoneID = self.channels[id]?.phoneID {
@@ -390,6 +392,9 @@ final class CompanionHub {
                 self.phoneVolume[phoneID] = nil
                 self.remoteChanged()
                 if self.phones.isEmpty { self.onPhonesGone?() }
+            } else if let phoneID {
+                // Its other channel carries on: Bluetooth dropped, or the network went and left Bluetooth.
+                self.refreshTransport(of: phoneID)
             }
         }
         channel.start()
@@ -431,7 +436,7 @@ final class CompanionHub {
             // A repeat hello (the phone was renamed) keeps its place in the media-key queue.
             let known = phones.first { $0.id == hello.deviceID }
             upsertPhone(ConnectedPhone(id: hello.deviceID, name: hello.label, displaying: hello.displaying,
-                                       since: known?.since ?? Date()))
+                                       transport: transport(of: hello.deviceID), since: known?.since ?? Date()))
             remoteChanged()
             if let i = paired.firstIndex(where: { $0.id == hello.deviceID }) {
                 paired[i].name = hello.label
@@ -580,6 +585,17 @@ final class CompanionHub {
             changed = true
         }
         return changed
+    }
+
+    /// How a phone is connected, from its authenticated channels (`CompanionTransportKind.active`).
+    private func transport(of phoneID: String) -> CompanionTransportKind {
+        CompanionTransportKind.active(among: channels.values.filter { $0.phoneID == phoneID }.map(\.kind)) ?? .network
+    }
+
+    private func refreshTransport(of phoneID: String) {
+        guard let i = phones.firstIndex(where: { $0.id == phoneID }) else { return }
+        let kind = transport(of: phoneID)
+        if phones[i].transport != kind { phones[i].transport = kind }
     }
 
     private func upsertPhone(_ phone: ConnectedPhone) {
