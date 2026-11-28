@@ -121,9 +121,7 @@ final class BluetoothTransport: NSObject, CompanionTransport, StreamDelegate {
 
     /// The first record each way is the handshake; whatever follows it is already sealed.
     private func handshake(_ data: Data) throws {
-        var records = try handshakeReader.append(data)
-        guard !records.isEmpty else { return }
-        let first = records.removeFirst()
+        guard let first = try handshakeReader.appendFirst(data, maxLength: BluetoothHandshake.maxMessage) else { return }
         switch role {
         case .phone:
             guard let client else { throw BluetoothLinkError.badHandshake }
@@ -138,8 +136,8 @@ final class BluetoothTransport: NSObject, CompanionTransport, StreamDelegate {
         client = nil
         onReady?()
         guard !closed else { return }
-        // Records that arrived with the handshake, and the start of the next one.
-        let rest = records.reduce(Data()) { $0 + BluetoothRecordReader.frame($1) } + handshakeReader.takeRemainder()
+        // Sealed records that arrived with the handshake (they can be any size).
+        let rest = handshakeReader.takeRemainder()
         if !rest.isEmpty { received(rest) }
     }
 
