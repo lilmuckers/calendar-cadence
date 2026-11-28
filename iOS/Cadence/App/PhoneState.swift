@@ -68,6 +68,10 @@ final class PhoneState {
     /// the same invite or clash from two Macs shows once and the answer reaches both.
     @ObservationIgnored private var inviteSources: [String: [(macID: String, meetingID: String)]] = [:]
     @ObservationIgnored private var clashSources: [String: [(macID: String, clash: CompanionClash)]] = [:]
+    /// Declines asked for from a clash pop-up: shown clash key → shown meeting id → how it's going.
+    private(set) var clashDeclines: [String: [String: ClashResolution.Outcome]] = [:]
+    /// Declines waiting on a Mac's answer: "macID|their clash key" → their meeting id → shown (clash key, meeting id).
+    @ObservationIgnored private var declineRoutes: [String: [String: (key: String, id: String)]] = [:]
     @ObservationIgnored private var sentMedia: CompanionMedia?
     @ObservationIgnored private var sentVolume: (level: Double, muted: Bool)?
     @ObservationIgnored let audioHandoff = MeetingAudioHandoff()
@@ -491,6 +495,13 @@ final class PhoneState {
             clashPrompts.append(clash)
             clashSources[clash.key] = [(macID, clash)]
             haptic(.warning)
+        case .clashDeclined(let key, let results):
+            let route = "\(macID)|\(key)"
+            for result in results {
+                guard let shown = declineRoutes[route]?.removeValue(forKey: result.meetingID) else { continue }
+                clashDeclines[shown.key, default: [:]][shown.id] = result.error.map { .failed($0) } ?? .sent
+            }
+            if declineRoutes[route]?.isEmpty == true { declineRoutes[route] = nil }
         case .clashHandled(let key):
             let handled = clashPrompts.filter { prompt in
                 (clashSources[prompt.key] ?? []).contains { $0.macID == macID && $0.clash.key == key }
@@ -526,6 +537,11 @@ final class PhoneState {
         for (key, sources) in clashSources { clashSources[key] = sources.filter { $0.macID != macID } }
         invitePrompts.removeAll { inviteSources[$0.meeting.id]?.isEmpty ?? true }
         clashPrompts.removeAll { clashSources[$0.key]?.isEmpty ?? true }
+        // Declines that Mac never answered: say so, so they can be retried through another.
+        for (route, waiting) in declineRoutes where route.hasPrefix(macID + "|") {
+            for shown in waiting.values { clashDeclines[shown.key, default: [:]][shown.id] = .failed("Lost the Mac before it answered") }
+            declineRoutes[route] = nil
+        }
         inviteSources = inviteSources.filter { !$0.value.isEmpty }
         clashSources = clashSources.filter { !$0.value.isEmpty }
         updateMacMedia()
@@ -914,7 +930,63 @@ final class PhoneState {
             link.send(.resolveClash(key: source.clash.key, choice: theirs), to: source.macID)
         }
         clashSources[clash.key] = nil
+        clashDeclines[clash.key] = nil
         clashPrompts.removeAll { $0.key == clash.key }
+    }
+
+    /// The Mac (and its own id for `meeting`) that can decline it, preferring Macs in pairing order.
+    private func declineSource(_ clash: CompanionClash, _ meeting: Meeting) -> (macID: String, key: String, id: String)? {
+        let sources = clashSources[clash.key] ?? []
+        for mac in link.macs {
+            guard let source = sources.first(where: { $0.macID == mac.id }),
+                  let theirs = source.clash.meetings.first(where: { $0.id == meeting.id || MeetingDeduplicator.isSameMeeting($0, meeting) }),
+                  source.clash.declinable?.contains(theirs.id) == true else { continue }
+            return (mac.id, source.clash.key, theirs.id)
+        }
+        return nil
+    }
+
+    /// Whether a connected Mac can decline `meeting` (from this clash) with a note.
+    func canDecline(_ clash: CompanionClash, _ meeting: Meeting) -> Bool {
+        #if DEBUG
+        if previewDeclines { return clash.declinable?.contains(meeting.id) == true }
+        #endif
+        return declineSource(clash, meeting) != nil
+    }
+
+    #if DEBUG
+    /// `-previewClash`: declines from the sample clash "go through" without a Mac.
+    @ObservationIgnored private var previewDeclines = false
+    #endif
+
+    /// Ask the Macs to decline these meetings of a clash with `note`. Each Mac answers with how each went,
+    /// shown in `clashDeclines`; the clash stays up until `resolve`.
+    func decline(_ clash: CompanionClash, meetingIDs: [String], note: String) {
+        guard let note = ClashResolution.cleanNote(note) else { return }
+        #if DEBUG
+        if previewDeclines {
+            for id in meetingIDs { clashDeclines[clash.key, default: [:]][id] = .sending }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                for id in meetingIDs { self?.clashDeclines[clash.key, default: [:]][id] = .sent }
+            }
+            return
+        }
+        #endif
+        var batches: [String: (macID: String, key: String, ids: [String])] = [:]
+        for id in meetingIDs {
+            guard let meeting = clash.meetings.first(where: { $0.id == id }) else { continue }
+            guard let source = declineSource(clash, meeting) else {
+                clashDeclines[clash.key, default: [:]][id] = .failed("No Mac connected can decline this")
+                continue
+            }
+            let route = "\(source.macID)|\(source.key)"
+            batches[route, default: (source.macID, source.key, [])].ids.append(source.id)
+            declineRoutes[route, default: [:]][source.id] = (clash.key, id)
+            clashDeclines[clash.key, default: [:]][id] = .sending
+        }
+        for batch in batches.values {
+            link.send(.declineClash(key: batch.key, meetingIDs: batch.ids, note: note), to: batch.macID)
+        }
     }
 
     #if DEBUG
@@ -933,7 +1005,8 @@ final class PhoneState {
             clashPrompts = [CompanionClash(key: "p", meetings: [
                 m("p-a", "1:1 with Sam", 40, 30, RGBAColor(red: 0.22, green: 0.54, blue: 0.87)),
                 m("p-b", "Vendor call", 55, 30, RGBAColor(red: 0.85, green: 0.35, blue: 0.19)),
-            ])]
+            ], declinable: ["p-a", "p-b"])]
+            previewDeclines = true
         }
         desk.set(true)
     }

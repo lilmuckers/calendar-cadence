@@ -17,8 +17,13 @@ public enum ClashResolution {
     /// The meetings left over once `chosen` is kept: every other real meeting in the clash (not a break).
     /// "all" or nil keeps everything, so nothing is left over.
     public static func others(in clash: Clash, keeping chosen: String?) -> [Meeting] {
-        guard let chosen, chosen != "all", clash.meetings.contains(where: { $0.id == chosen }) else { return [] }
-        return clash.meetings.filter { $0.id != chosen && !$0.isBreak }
+        others(in: clash.meetings, keeping: chosen)
+    }
+
+    /// The same, for a clash's meetings as the phone gets them.
+    public static func others(in meetings: [Meeting], keeping chosen: String?) -> [Meeting] {
+        guard let chosen, chosen != "all", meetings.contains(where: { $0.id == chosen }) else { return [] }
+        return meetings.filter { $0.id != chosen && !$0.isBreak }
     }
 
     /// Whether `meeting` is one you could decline: an invitation from someone else that isn't cancelled,

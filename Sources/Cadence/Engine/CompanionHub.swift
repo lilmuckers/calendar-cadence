@@ -57,6 +57,8 @@ final class CompanionHub {
     @ObservationIgnored var onSnooze: ((String, TimeInterval) -> Void)?
     @ObservationIgnored var onDismiss: ((String) -> Void)?
     @ObservationIgnored var onRSVP: ((String, RSVP?) -> Void)?
+    /// A phone asked to decline meetings of a clash (key, meeting ids, note).
+    @ObservationIgnored var onDeclineClash: ((String, [String], String) -> Void)?
     @ObservationIgnored var onInviteLater: ((String) -> Void)?
     @ObservationIgnored var onResolveClash: ((String, String?) -> Void)?
     @ObservationIgnored var onEnrichmentAction: ((String, EnrichmentAction) -> Void)?
@@ -470,6 +472,8 @@ final class CompanionHub {
             onInviteLater?(meetingID)
         case .resolveClash(let key, let choice):
             onResolveClash?(key, choice)
+        case .declineClash(let key, let ids, let note):
+            onDeclineClash?(key, ids, note)
         case .enrichmentAction(let meetingID, let action):
             onEnrichmentAction?(meetingID, action)
         case .joinMeeting(let meeting):

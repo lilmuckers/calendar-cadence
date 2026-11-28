@@ -238,8 +238,18 @@ private struct InviteStrip: View {
 private struct ClashStrip: View {
     @Environment(PhoneState.self) private var state
     let clash: CompanionClash
+    /// The meeting picked to keep, once there are others a Mac could decline: shows the resolution step.
+    @State private var kept: Meeting?
 
     var body: some View {
+        if let kept {
+            ClashResolveStrip(clash: clash, kept: kept) { self.kept = nil }
+        } else {
+            pick
+        }
+    }
+
+    @ViewBuilder private var pick: some View {
         let breakTime = clash.meetings.first(where: \.isBreak)
         StripHeader(label: breakTime == nil ? "DOUBLE-BOOKED" : "BREAK AT RISK") { state.resolve(clash, choice: nil) }
         Text(breakTime.map { "Keep your \($0.title) break, or give it up today?" } ?? "Which one should I alert you for?")
@@ -249,7 +259,7 @@ private struct ClashStrip: View {
             ForEach(clash.meetings) { m in
                 Button {
                     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    state.resolve(clash, choice: m.id)
+                    picked(m)
                 } label: {
                     HStack(spacing: 10) {
                         RoundedRectangle(cornerRadius: 2).fill(m.tint).frame(width: 4, height: 28)
@@ -273,6 +283,150 @@ private struct ClashStrip: View {
                 .frame(maxWidth: .infinity).padding(.top, 10)
         }
         .buttonStyle(.plain)
+    }
+
+    /// Kept `m`: if a Mac could decline any of the others, ask what to do with them; otherwise settle now.
+    private func picked(_ m: Meeting) {
+        let others = ClashResolution.others(in: clash.meetings, keeping: m.id)
+        guard others.contains(where: { state.canDecline(clash, $0) }) else { return state.resolve(clash, choice: m.id) }
+        withAnimation(Theme.spring) { kept = m }
+    }
+}
+
+/// The clash's second step on the phone: just ignore the others, or decline the ticked ones with a note.
+/// Each row shows how its decline went; a retry only goes to the ones that didn't get through.
+private struct ClashResolveStrip: View {
+    @Environment(PhoneState.self) private var state
+    let clash: CompanionClash
+    let kept: Meeting
+    let back: () -> Void
+
+    @State private var picked: Set<String> = []
+    @State private var note = ClashResolution.notes[0]
+    @State private var settled = false
+    @FocusState private var noteFocused: Bool
+
+    private var others: [Meeting] { ClashResolution.others(in: clash.meetings, keeping: kept.id) }
+    private var outcomes: [String: ClashResolution.Outcome] { state.clashDeclines[clash.key] ?? [:] }
+    private var toSend: [String] { ClashResolution.pending(others.map(\.id).filter(picked.contains), outcomes: outcomes) }
+    private var sending: Bool { outcomes.values.contains(.sending) }
+    private var anyFailed: Bool { outcomes.values.contains { if case .failed = $0 { true } else { false } } }
+    /// Everything ticked has gone through.
+    private var allSent: Bool {
+        let ids = others.map(\.id).filter(picked.contains)
+        return !ids.isEmpty && ids.allSatisfy { outcomes[$0] == .sent }
+    }
+
+    var body: some View {
+        StripHeader(label: "KEEPING \(kept.title.uppercased())") { state.resolve(clash, choice: nil) }
+        Text(others.count == 1 ? "Decline the other one too?" : "Decline any of the others too?")
+            .font(.system(size: 14)).foregroundStyle(.white.opacity(0.6))
+            .padding(.top, 6)
+        VStack(spacing: 6) {
+            ForEach(others) { row($0) }
+        }
+        .padding(.top, 10)
+        HStack(spacing: 8) {
+            TextField("Note to the organizer", text: $note, axis: .vertical)
+                .font(.system(size: 14))
+                .lineLimit(1...3)
+                .focused($noteFocused)
+                .disabled(sending)
+            Menu {
+                ForEach(ClashResolution.notes, id: \.self) { suggestion in
+                    Button(suggestion) { note = suggestion }
+                }
+            } label: {
+                Image(systemName: "text.bubble").font(.system(size: 15))
+            }
+            .disabled(sending)
+            .accessibilityLabel("Suggested notes")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.top, 10)
+        HStack(spacing: 8) {
+            Pill(title: anyFailed ? "Retry" : toSend.count > 1 ? "Decline \(toSend.count)" : "Decline", symbol: "paperplane.fill", primary: true) {
+                noteFocused = false
+                state.decline(clash, meetingIDs: toSend, note: note)
+            }
+            .disabled(sending || toSend.isEmpty || ClashResolution.cleanNote(note) == nil)
+            .opacity(sending || toSend.isEmpty || ClashResolution.cleanNote(note) == nil ? 0.5 : 1)
+            Pill(title: "Just ignore") { state.resolve(clash, choice: kept.id) }
+                .disabled(sending)
+            Spacer(minLength: 0)
+            Button(action: back) {
+                Image(systemName: "chevron.left").font(.system(size: 13, weight: .bold))
+                    .frame(width: 34, height: 34).background(.white.opacity(0.08), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(sending)
+            .accessibilityLabel("Pick a different meeting")
+        }
+        .padding(.top, 14)
+        .onAppear {
+            // With one other meeting, ticking it is the obvious intent. With several, choose explicitly.
+            if others.count == 1 { picked = Set(others.filter { state.canDecline(clash, $0) }.map(\.id)) }
+        }
+        .onChange(of: allSent) { _, done in
+            guard done, !settled else { return }
+            settled = true
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { state.resolve(clash, choice: kept.id) }
+        }
+    }
+
+    private func row(_ m: Meeting) -> some View {
+        let canDecline = state.canDecline(clash, m)
+        let isOn = picked.contains(m.id)
+        let outcome = outcomes[m.id]
+        return Button {
+            guard canDecline, !sending, outcome != .sent else { return }
+            UISelectionFeedbackGenerator().selectionChanged()
+            if isOn { picked.remove(m.id) } else { picked.insert(m.id) }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: symbol(outcome, on: isOn, enabled: canDecline))
+                    .font(.system(size: 17))
+                    .foregroundStyle(tint(outcome, on: isOn))
+                    .frame(width: 22)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(m.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                    Group {
+                        switch outcome {
+                        case .failed(let why)?: Text(why).foregroundStyle(.red)
+                        case .sent?: Text("Declined · note sent")
+                        case .sending?: Text("Declining…")
+                        case nil: Text(canDecline ? Theme.range(m) : "\(Theme.range(m)) · can't decline from Cadence")
+                        }
+                    }
+                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                }
+                Spacer(minLength: 6)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(.white.opacity(isOn ? 0.12 : 0.07), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(Rectangle())
+            .opacity(canDecline ? 1 : 0.55)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func symbol(_ outcome: ClashResolution.Outcome?, on: Bool, enabled: Bool) -> String {
+        switch outcome {
+        case .sent?: "checkmark.circle.fill"
+        case .failed?: "exclamationmark.triangle.fill"
+        case .sending?: "circle.dotted"
+        case nil: !enabled ? "minus.circle" : on ? "checkmark.square.fill" : "square"
+        }
+    }
+
+    private func tint(_ outcome: ClashResolution.Outcome?, on: Bool) -> Color {
+        switch outcome {
+        case .sent?: .green
+        case .failed?: .red
+        default: on ? .orange : .white.opacity(0.5)
+        }
     }
 }
 
