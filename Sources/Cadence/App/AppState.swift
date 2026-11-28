@@ -710,6 +710,7 @@ final class AppState {
     func loadDemo(_ demo: [Meeting], calendars: [CalendarInfo], now: Date) {
         timer?.invalidate()
         setNow(now, publish: true)
+        clock.now = now
         self.calendars = calendars
         access = .granted
         allMeetings = demo.sorted { $0.start < $1.start }

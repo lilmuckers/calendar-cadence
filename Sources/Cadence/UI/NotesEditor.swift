@@ -270,12 +270,15 @@ struct NotesSection: View {
                 NotesReviewView(meeting: meeting, note: note) { editing = true }
             } else if let model {
                 toolbar(model)
-                ZStack(alignment: .topLeading) {
-                    NotesEditor(model: model)
-                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.black.opacity(0.28)))
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.1)))
-                    if !model.mentions.isEmpty { MentionList(model: model) }
-                }
+                NotesEditor(model: model)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.black.opacity(0.28)))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.1)))
+                    // An overlay with an offset, so the list never takes part in layout: as part of the
+                    // layout it grew the drawer, which moved the caret, which moved the list, and AppKit
+                    // gave up on the window ("more Layout Window passes than there are views").
+                    .overlay(alignment: .topLeading) {
+                        if !model.mentions.isEmpty { MentionList(model: model) }
+                    }
             }
         }
         .onAppear(perform: makeModel)
@@ -328,13 +331,19 @@ struct NotesSection: View {
     }
 }
 
-/// Attendees matching what's typed after "@", just above the caret.
+/// Attendees matching what's typed after "@", just above the caret (below it on the first lines).
 private struct MentionList: View {
+    static let rowHeight: CGFloat = 24
+    static let lineHeight: CGFloat = 18
     let model: NotesEditorModel
 
     var body: some View {
         let rows = Array(model.mentions.enumerated())
         let caret = model.caretPoint
+        // Its size is known up front, so it can be placed without measuring it.
+        let height = CGFloat(rows.count) * Self.rowHeight + 8
+        let above = caret.y - height - 2
+        let y = above >= -24 ? above : caret.y + Self.lineHeight + 2
         VStack(alignment: .leading, spacing: 0) {
             ForEach(rows, id: \.offset) { i, person in
                 Button { model.pickMention(person) } label: {
@@ -345,7 +354,8 @@ private struct MentionList: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .padding(.horizontal, 8)
+                    .frame(height: Self.rowHeight)
                     .background(RoundedRectangle(cornerRadius: 5).fill(i == model.mentionIndex ? Color.accentColor.opacity(0.6) : .clear))
                     .contentShape(Rectangle())
                 }
@@ -357,8 +367,8 @@ private struct MentionList: View {
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(white: 0.16)))
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.white.opacity(0.15)))
         .shadow(radius: 8)
-        .alignmentGuide(.top) { d in d[.bottom] - caret.y + 2 }
-        .alignmentGuide(.leading) { _ in -max(0, caret.x - 8) }
+        .frame(height: height, alignment: .top)
+        .offset(x: max(0, caret.x - 8), y: y)
     }
 }
 
