@@ -55,6 +55,21 @@ public struct BluetoothRecordReader: Sendable {
         return out
     }
 
+    /// Takes just the first record, if it has all arrived, refusing one longer than `maxLength`:
+    /// for the handshake, which is a few hundred bytes, so a peer that hasn't proved anything can't
+    /// make the Mac hold a full-size record. What follows stays for `takeRemainder()`.
+    public mutating func appendFirst(_ data: Data, maxLength: Int) throws -> Data? {
+        buffer.append(data)
+        guard buffer.count >= 4 else { return nil }
+        let start = buffer.startIndex
+        let length = buffer[start..<start + 4].reduce(0) { ($0 << 8) | Int($1) }
+        guard length <= maxLength else { throw BluetoothLinkError.recordTooLarge(length) }
+        guard buffer.count >= 4 + length else { return nil }
+        let record = Data(buffer[(start + 4)..<(start + 4 + length)])
+        buffer = Data(buffer[(start + 4 + length)...])
+        return record
+    }
+
     /// The bytes after the last complete record (the start of one still arriving), emptying the
     /// buffer: for handing the rest of the stream on to a `BluetoothSession` after the handshake.
     public mutating func takeRemainder() -> Data {
@@ -83,6 +98,8 @@ public struct BluetoothRecordReader: Sendable {
 public enum BluetoothHandshake {
     public static let version: UInt8 = 1
     public static let nonceLength = 32
+    /// The longest handshake message: the phone's hello with a 255-byte identity.
+    public static let maxMessage = 2 + 255 + nonceLength
     static let info = Data("cadence-ble-v1".utf8)
 
     public static func newNonce() -> Data {
