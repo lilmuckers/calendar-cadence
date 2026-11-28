@@ -388,10 +388,11 @@ private struct NotesPill: View {
 
     var body: some View {
         let list = state.enrichments(for: meeting)
+        let notes = state.hasNotes(meeting)
         Button(action: open) {
             HStack(spacing: 6) {
-                Image(systemName: "paperclip").font(.caption.weight(.bold))
-                Text(list.count == 1 ? list[0].title : "Notes · \(list.count)").lineLimit(1)
+                Image(systemName: list.isEmpty ? "note.text" : "paperclip").font(.caption.weight(.bold))
+                Text(list.isEmpty ? "Notes" : list.count == 1 && !notes ? list[0].title : "Notes · \(list.count)").lineLimit(1)
             }
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 12).padding(.vertical, 6)
@@ -413,7 +414,8 @@ private struct DeskNotes: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(state.canEditEnrichments ? "ATTACHED" : "ATTACHED · CONNECT TO YOUR MAC TO TICK")
+                    Text(state.enrichments(for: meeting).isEmpty ? "NOTES"
+                         : state.canEditEnrichments ? "ATTACHED" : "ATTACHED · CONNECT TO YOUR MAC TO TICK")
                         .font(.caption2.weight(.heavy)).kerning(1.2).foregroundStyle(meeting.tint)
                     Text(meeting.title).font(.headline).lineLimit(1)
                 }
@@ -425,10 +427,18 @@ private struct DeskNotes: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Hide notes")
             }
-            EnrichmentPanel(meeting: meeting, enrichments: state.enrichments(for: meeting),
-                            state: { state.enrichmentState($0, meeting) }, now: state.now,
-                            interactive: state.canEditEnrichments, sourcesStyle: .indicator) { action in
-                state.applyEnrichment(action, meetingID: meeting.id)
+            let attached = state.enrichments(for: meeting)
+            if !attached.isEmpty {
+                EnrichmentPanel(meeting: meeting, enrichments: attached,
+                                state: { state.enrichmentState($0, meeting) }, now: state.now,
+                                interactive: state.canEditEnrichments, sourcesStyle: .indicator) { action in
+                    state.applyEnrichment(action, meetingID: meeting.id)
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+            }
+            if state.hasNotes(meeting) {
+                DeskNotesPreview(meeting: meeting)
+                    .frame(maxHeight: attached.isEmpty ? .infinity : 160, alignment: .top)
             }
         }
         .padding(14)

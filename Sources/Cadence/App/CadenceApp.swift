@@ -134,6 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let drawer = EnrichmentDrawerController(state: state)
         self.drawer = drawer
         state.onShowEnrichments = { meeting in drawer.show(meeting) }
+        state.onShowNotes = { meeting in drawer.showNotes(meeting) }
         observeDrawer()
 
         startUpdater(router: router)
@@ -219,9 +220,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func observeDrawer() {
         withObservationTracking {
             _ = state.enrichments.book
+            _ = state.notes.book
+            _ = state.prefs.notesCalendarIDs
             _ = state.prefs.showEnrichmentDrawer
             _ = state.prefs.enrichmentDrawerAutoOpen
             _ = state.enrichmentFocus()?.id
+            _ = state.notesFocus()?.id
             _ = state.now
         } onChange: { [weak self] in
             DispatchQueue.main.async {

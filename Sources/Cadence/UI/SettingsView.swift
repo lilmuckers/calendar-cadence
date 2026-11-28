@@ -53,7 +53,7 @@ private struct WorkTab: View {
     }
 }
 
-private struct CalendarsTab: View {
+struct CalendarsTab: View {
     @Environment(AppState.self) private var state
 
     private var grouped: [(String, [CalendarInfo])] {
@@ -86,6 +86,7 @@ private struct CalendarsTab: View {
             }
             Section {
                 legendRow("paintpalette", "Ask for a colour when you reply to an invite on this calendar")
+                legendRow("note.text", "Take notes in the drawer for meetings on this calendar")
                 legendRow("bell.slash", "Agenda only: events still show, but never alert, remind, clash or count as your current or next meeting")
                 legendRow("sparkles", "Hide from assistants: AI assistants connected over MCP can't see this calendar or its events")
                 if state.browsers.supportsProfiles {
@@ -118,6 +119,16 @@ private struct CalendarsTab: View {
                                 }
                                 .buttonStyle(.plain)
                                 .help(asks ? "Invites on this calendar ask for a colour" : "Ask for a colour when reviewing invites on this calendar")
+                                let takesNotes = state.prefs.notesCalendarIDs.contains(cal.id)
+                                Button {
+                                    if takesNotes { state.prefs.notesCalendarIDs.remove(cal.id) } else { state.prefs.notesCalendarIDs.insert(cal.id) }
+                                } label: {
+                                    Image(systemName: "note.text")
+                                        .foregroundStyle(takesNotes ? Color.accentColor : Color.secondary)
+                                }
+                                .buttonStyle(.plain)
+                                .help(takesNotes ? "Meetings on this calendar get a notes area in the drawer. Click to stop."
+                                                 : "Take notes in the drawer for meetings on this calendar")
                                 let quiet = state.isCalendarAgendaOnly(cal.id)
                                 Button {
                                     state.setCalendar(cal.id, agendaOnly: !quiet)
@@ -522,13 +533,18 @@ private struct GeneralTab: View {
                     }
                 }
             }
-            Section("Meeting notes drawer") {
+            Section {
                 Toggle(isOn: $state.prefs.showEnrichmentDrawer) {
                     Text("Show a Notes button during meetings")
                     Text("When an assistant has attached notes, links, a checklist or bingo card, a button at the bottom of the screen slides up into a drawer.")
                 }
                 Toggle("Open it when the meeting starts", isOn: $state.prefs.enrichmentDrawerAutoOpen)
                     .disabled(!state.prefs.showEnrichmentDrawer)
+            } header: {
+                Text("Meeting notes drawer")
+            } footer: {
+                Text("To type your own notes in the drawer, right-click a meeting and choose Take Notes, or turn notes on for a whole calendar with the \(Image(systemName: "note.text")) button in Calendars.")
+                    .foregroundStyle(.secondary)
             }
             Section {
                 Picker("Show", selection: $state.prefs.menuBarStyle) {

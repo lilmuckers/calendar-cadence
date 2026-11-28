@@ -1,0 +1,442 @@
+import AppKit
+import CadenceCore
+import Observation
+import SwiftUI
+import UniformTypeIdentifiers
+
+// MARK: - Model
+
+/// Ties the notes text view to the toolbar, the @-mention list and saving.
+@MainActor
+@Observable
+final class NotesEditorModel {
+    let meetingID: String
+    private(set) var attendees: [Attendee]
+    /// When the notes were last written to the store.
+    private(set) var savedAt: Date?
+    /// Attendees matching the "@…" being typed, best first (empty: no list).
+    private(set) var mentions: [Attendee] = []
+    var mentionIndex = 0
+    /// Where the caret is, top-left in the editor's own coordinates (for placing the mention list).
+    private(set) var caretPoint: CGPoint = .zero
+
+    @ObservationIgnored weak var textView: NSTextView?
+    @ObservationIgnored private var mentionRange: NSRange?
+    /// What the store last held, so an assistant's append can be told apart from our own saves.
+    @ObservationIgnored private var lastSaved: String
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
+    @ObservationIgnored private let save: (String) -> Void
+    @ObservationIgnored var onEscape: () -> Void = {}
+
+    init(meeting: Meeting, markdown: String, updated: Date?, save: @escaping (String) -> Void) {
+        meetingID = meeting.id
+        attendees = meeting.attendees
+        lastSaved = markdown
+        savedAt = updated
+        self.save = save
+    }
+
+    var text: String { textView?.string ?? lastSaved }
+    var initialText: String { lastSaved }
+
+    func update(meeting: Meeting) { attendees = meeting.attendees }
+
+    // MARK: Saving
+
+    func textChanged() {
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            self?.flush()
+        }
+        refreshMentions()
+    }
+
+    /// Saves now if anything's waiting (the drawer collapsing, the meeting ending).
+    func flush() {
+        saveTask?.cancel()
+        saveTask = nil
+        let current = text
+        guard current != lastSaved else { return }
+        lastSaved = current
+        save(current)
+        savedAt = Date()
+    }
+
+    /// The store changed: an assistant appended to the notes (or this editor's own save came back).
+    /// Added text goes on the end without moving the caret.
+    func storeChanged(_ markdown: String, updated: Date?) {
+        guard markdown != lastSaved else { return }
+        guard let tv = textView else { lastSaved = markdown; return }
+        let selection = tv.selectedRanges
+        if markdown.hasPrefix(lastSaved) {
+            let added = String(markdown.dropFirst(lastSaved.count))
+            let end = (tv.string as NSString).length
+            tv.textStorage?.replaceCharacters(in: NSRange(location: end, length: 0), with: added)
+        } else if tv.window?.firstResponder !== tv {
+            tv.string = markdown
+        }
+        tv.selectedRanges = selection.map { r in
+            let max = (tv.string as NSString).length
+            let range = r.rangeValue
+            return NSValue(range: NSRange(location: min(range.location, max), length: min(range.length, max - min(range.location, max))))
+        }
+        lastSaved = markdown
+        savedAt = updated ?? savedAt
+        if tv.string != lastSaved { textChanged() }
+    }
+
+    // MARK: Formatting
+
+    func apply(_ style: MarkdownStyle) {
+        guard let tv = textView else { return }
+        let (text, selection) = MarkdownFormatting.apply(style, to: tv.string, selection: tv.selectedRange())
+        let whole = NSRange(location: 0, length: (tv.string as NSString).length)
+        // Through the text view so it can be undone.
+        guard tv.shouldChangeText(in: whole, replacementString: text) else { return }
+        tv.textStorage?.replaceCharacters(in: whole, with: text)
+        tv.didChangeText()
+        tv.setSelectedRange(selection)
+        tv.window?.makeFirstResponder(tv)
+    }
+
+    // MARK: Mentions
+
+    func refreshMentions() {
+        guard let tv = textView, tv.selectedRange().length == 0,
+              let found = MentionMatcher.activeQuery(tv.string, caret: tv.selectedRange().location) else {
+            clearMentions()
+            return
+        }
+        let list = MentionMatcher.suggestions(found.query, attendees: attendees)
+        guard !list.isEmpty else { clearMentions(); return }
+        if list.map(\.label) != mentions.map(\.label) { mentionIndex = 0 }
+        mentions = list
+        mentionRange = found.range
+        caretPoint = caret(in: tv, at: found.range.location)
+    }
+
+    func clearMentions() {
+        if !mentions.isEmpty { mentions = [] }
+        mentionRange = nil
+    }
+
+    func pickMention(_ a: Attendee? = nil) {
+        guard let tv = textView, let range = mentionRange else { return }
+        let person = a ?? mentions[min(mentionIndex, mentions.count - 1)]
+        let insert = MentionMatcher.insertion(for: person) + " "
+        if tv.shouldChangeText(in: range, replacementString: insert) {
+            tv.textStorage?.replaceCharacters(in: range, with: insert)
+            tv.didChangeText()
+            tv.setSelectedRange(NSRange(location: range.location + (insert as NSString).length, length: 0))
+        }
+        clearMentions()
+        tv.window?.makeFirstResponder(tv)
+    }
+
+    /// Keys while the list is up. Returns true when handled.
+    func handle(_ selector: Selector) -> Bool {
+        if mentions.isEmpty {
+            if selector == #selector(NSResponder.cancelOperation(_:)) { flush(); onEscape(); return true }
+            return false
+        }
+        switch selector {
+        case #selector(NSResponder.moveUp(_:)): mentionIndex = (mentionIndex - 1 + mentions.count) % mentions.count
+        case #selector(NSResponder.moveDown(_:)): mentionIndex = (mentionIndex + 1) % mentions.count
+        case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)): pickMention()
+        case #selector(NSResponder.cancelOperation(_:)): clearMentions()
+        default: return false
+        }
+        return true
+    }
+
+    private func caret(in tv: NSTextView, at location: Int) -> CGPoint {
+        guard let lm = tv.layoutManager, let tc = tv.textContainer, let clip = tv.enclosingScrollView?.contentView else { return .zero }
+        lm.ensureLayout(for: tc)
+        let glyphs = lm.glyphRange(forCharacterRange: NSRange(location: location, length: 0), actualCharacterRange: nil)
+        var rect = lm.boundingRect(forGlyphRange: glyphs, in: tc)
+        if location >= lm.numberOfGlyphs, !lm.extraLineFragmentRect.isEmpty { rect = lm.extraLineFragmentRect }
+        rect.origin.x += tv.textContainerOrigin.x
+        rect.origin.y += tv.textContainerOrigin.y
+        let inClip = tv.convert(rect, to: clip)
+        return CGPoint(x: inClip.minX - clip.bounds.minX, y: inClip.minY - clip.bounds.minY)
+    }
+}
+
+// MARK: - Text view
+
+/// Plain-text NSTextView with the editing shortcuts a menu-bar app doesn't get from a main menu,
+/// plus ⌘B / ⌘I.
+final class NotesTextView: NSTextView {
+    weak var model: NotesEditorModel?
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard window?.firstResponder === self else { return super.performKeyEquivalent(with: event) }
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard flags.contains(.command), let key = event.charactersIgnoringModifiers?.lowercased() else {
+            return super.performKeyEquivalent(with: event)
+        }
+        let shift = flags.contains(.shift)
+        switch key {
+        case "b": MainActor.assumeIsolated { model?.apply(.bold) }
+        case "i": MainActor.assumeIsolated { model?.apply(.italic) }
+        case "c": copy(nil)
+        case "x": cut(nil)
+        case "v": pasteAsPlainText(nil)
+        case "a": selectAll(nil)
+        case "z": if shift { undoManager?.redo() } else { undoManager?.undo() }
+        default: return super.performKeyEquivalent(with: event)
+        }
+        return true
+    }
+}
+
+/// The editable notes area.
+struct NotesEditor: NSViewRepresentable {
+    let model: NotesEditorModel
+
+    func makeCoordinator() -> Coordinator { Coordinator(model: model) }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
+
+        let tv = NotesTextView()
+        tv.model = model
+        tv.isRichText = false
+        tv.importsGraphics = false
+        tv.allowsUndo = true
+        tv.isAutomaticQuoteSubstitutionEnabled = false
+        tv.isAutomaticDashSubstitutionEnabled = false
+        tv.isAutomaticTextReplacementEnabled = false
+        tv.isAutomaticLinkDetectionEnabled = false
+        tv.font = .monospacedSystemFont(ofSize: 12.5, weight: .regular)
+        tv.textColor = .white
+        tv.insertionPointColor = .white
+        tv.drawsBackground = false
+        tv.textContainerInset = NSSize(width: 6, height: 8)
+        tv.isVerticallyResizable = true
+        tv.isHorizontallyResizable = false
+        tv.autoresizingMask = [.width]
+        tv.textContainer?.widthTracksTextView = true
+        tv.typingAttributes = [.font: NSFont.monospacedSystemFont(ofSize: 12.5, weight: .regular), .foregroundColor: NSColor.white]
+        tv.string = model.initialText
+        tv.delegate = context.coordinator
+        scroll.documentView = tv
+        model.textView = tv
+        DispatchQueue.main.async { tv.window?.makeFirstResponder(tv) }
+        return scroll
+    }
+
+    func updateNSView(_ scroll: NSScrollView, context: Context) {}
+
+    static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
+        MainActor.assumeIsolated { coordinator.model.flush() }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        let model: NotesEditorModel
+        init(model: NotesEditorModel) { self.model = model }
+
+        func textDidChange(_ notification: Notification) { model.textChanged() }
+        func textViewDidChangeSelection(_ notification: Notification) { model.refreshMentions() }
+        func textDidEndEditing(_ notification: Notification) { model.flush() }
+        func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool { model.handle(selector) }
+    }
+}
+
+// MARK: - Notes section (drawer)
+
+/// The bottom of the drawer: a toolbar and editor while the meeting's on (or after "Edit"), the
+/// rendered notes after it ends.
+struct NotesSection: View {
+    @Environment(AppState.self) private var state
+    let meeting: Meeting
+    /// Show the rendered notes rather than the editor (the meeting ended).
+    let review: Bool
+    let onEscape: () -> Void
+    @State private var model: NotesEditorModel?
+    @State private var editing = false
+
+    var body: some View {
+        let note = state.note(for: meeting)
+        VStack(alignment: .leading, spacing: 6) {
+            if review && !editing {
+                NotesReviewView(meeting: meeting, note: note) { editing = true }
+            } else if let model {
+                toolbar(model)
+                ZStack(alignment: .topLeading) {
+                    NotesEditor(model: model)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.black.opacity(0.28)))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.1)))
+                    if !model.mentions.isEmpty { MentionList(model: model) }
+                }
+            }
+        }
+        .onAppear(perform: makeModel)
+        .onChange(of: meeting.id) { _, _ in model?.flush(); model = nil; editing = false; makeModel() }
+        .onChange(of: note?.markdown) { _, markdown in model?.storeChanged(markdown ?? "", updated: state.note(for: meeting)?.updated) }
+        .onChange(of: meeting.attendees) { _, _ in model?.update(meeting: meeting) }
+        .onDisappear { model?.flush() }
+    }
+
+    private func makeModel() {
+        guard model == nil else { return }
+        let m = meeting
+        let note = state.note(for: m)
+        let made = NotesEditorModel(meeting: m, markdown: note?.markdown ?? "", updated: note?.updated) { [state] text in
+            state.saveNote(m, markdown: text)
+        }
+        made.onEscape = onEscape
+        model = made
+    }
+
+    private func toolbar(_ model: NotesEditorModel) -> some View {
+        HStack(spacing: 2) {
+            Text("NOTES").font(.system(size: 10, weight: .heavy)).kerning(1.2).foregroundStyle(meeting.tint)
+                .padding(.trailing, 6)
+            styleButton(model, .bold, Text("B").bold(), "Bold (⌘B)")
+            styleButton(model, .italic, Text("I").italic(), "Italic (⌘I)")
+            styleButton(model, .h1, Text("H1"), "Heading")
+            styleButton(model, .h2, Text("H2"), "Subheading")
+            styleButton(model, .bullet, Image(systemName: "list.bullet"), "Bulleted list")
+            styleButton(model, .numbered, Image(systemName: "list.number"), "Numbered list")
+            styleButton(model, .quote, Image(systemName: "text.quote"), "Quote")
+            Spacer()
+            if let saved = model.savedAt {
+                Text("Saved · \(Theme.time(saved))").font(.system(size: 10).monospacedDigit()).foregroundStyle(.white.opacity(0.5))
+            } else {
+                Text("Type @ to mention someone").font(.system(size: 10)).foregroundStyle(.white.opacity(0.4))
+            }
+        }
+    }
+
+    private func styleButton(_ model: NotesEditorModel, _ style: MarkdownStyle, _ label: some View, _ help: String) -> some View {
+        Button { model.apply(style) } label: {
+            label.font(.system(size: 11, weight: .semibold))
+                .frame(width: 24, height: 20)
+                .background(RoundedRectangle(cornerRadius: 5).fill(.white.opacity(0.08)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+}
+
+/// Attendees matching what's typed after "@", just above the caret.
+private struct MentionList: View {
+    let model: NotesEditorModel
+
+    var body: some View {
+        let rows = Array(model.mentions.enumerated())
+        let caret = model.caretPoint
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(rows, id: \.offset) { i, person in
+                Button { model.pickMention(person) } label: {
+                    HStack(spacing: 6) {
+                        Text(person.label).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                        if let email = person.email, person.name != nil {
+                            Text(email).font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(RoundedRectangle(cornerRadius: 5).fill(i == model.mentionIndex ? Color.accentColor.opacity(0.6) : .clear))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .frame(width: 240)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(white: 0.16)))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.white.opacity(0.15)))
+        .shadow(radius: 8)
+        .alignmentGuide(.top) { d in d[.bottom] - caret.y + 2 }
+        .alignmentGuide(.leading) { _ in -max(0, caret.x - 8) }
+    }
+}
+
+// MARK: - Menus
+
+/// "Take Notes" and "View Notes…" for a meeting's context menu (agenda rows, countdown panel).
+struct NotesMenu: View {
+    @Environment(AppState.self) private var state
+    let meeting: Meeting
+
+    var body: some View {
+        if !meeting.isAllDay {
+            let on = state.notesEnabled(for: meeting)
+            if state.now < meeting.end {
+                Toggle("Take Notes", isOn: Binding(get: { on }, set: { state.setNotes(meeting, enabled: $0) }))
+            }
+            if state.now >= meeting.start && (on || state.hasNotes(meeting)) {
+                Button("View Notes…") { state.onShowNotes?(meeting) }
+                    .disabled(!state.hasNotes(meeting))
+            }
+        }
+    }
+}
+
+// MARK: - Review
+
+/// The notes after the meeting: rendered, with Copy, Export… and Edit.
+struct NotesReviewView: View {
+    let meeting: Meeting
+    let note: MeetingNote?
+    let edit: () -> Void
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text("NOTES").font(.system(size: 10, weight: .heavy)).kerning(1.2).foregroundStyle(meeting.tint)
+                if let note { Text("Updated \(Theme.time(note.updated))").font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)) }
+                Spacer()
+                Button(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc", action: copy)
+                    .disabled(note?.isEmpty ?? true)
+                Button("Export…", systemImage: "square.and.arrow.up", action: export)
+                    .disabled(note?.isEmpty ?? true)
+                Button("Edit", systemImage: "pencil", action: edit)
+            }
+            .buttonStyle(.borderless)
+            .font(.system(size: 11, weight: .medium))
+            ScrollView {
+                if let note, !note.isEmpty {
+                    MarkdownView(text: note.markdown).frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Text("No notes for this meeting.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+    }
+
+    private func copy() {
+        guard let note else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(note.markdown, forType: .string)
+        copied = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+    }
+
+    private func export() {
+        guard let note else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
+        panel.nameFieldStringValue = NoteExport.filename(note)
+        panel.canCreateDirectories = true
+        panel.level = .modalPanel
+        NSApp.activate(ignoringOtherApps: true)
+        let text = NoteExport.markdown(note, meeting: meeting)
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            try? text.write(to: url, atomically: true, encoding: .utf8)
+        }
+    }
+}

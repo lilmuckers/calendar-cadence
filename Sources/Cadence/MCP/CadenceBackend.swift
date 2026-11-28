@@ -52,6 +52,8 @@ final class CadenceBackend: MCPBackend {
         case "get_status": return status()
         case _ where EnrichmentTools.names.contains(name):
             return try state.enrichmentTool(name, a, client: client)
+        case _ where NoteTools.names.contains(name):
+            return try state.noteTool(name, a)
         case "respond_to_invite", "set_event_color", "join_meeting", "hide_from_panel", "snooze_alert":
             return try await action(name, a, client: client)
         default:
@@ -63,7 +65,7 @@ final class CadenceBackend: MCPBackend {
         let inClash = state.clashes.contains { $0.meetings.contains { $0.id == m.id } }
         let dto = MeetingDTO(m, now: Date(), inClash: inClash, mutedByClash: state.suppressedByClash.contains(m.id),
                              hiddenFromPanel: state.isHiddenFromPanel(m), agendaOnly: state.isAgendaOnly(m),
-                             includeNotes: true, enrichmentCount: state.enrichments(for: m).count)
+                             includeNotes: true, enrichmentCount: state.enrichments(for: m).count, hasNotes: state.hasNotes(m))
         return (try? JSONValue(encoding: dto)) ?? .null
     }
 
