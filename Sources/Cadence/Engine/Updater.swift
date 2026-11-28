@@ -255,14 +255,20 @@ final class Updater {
         return dict[kSecCodeInfoTeamIdentifier as String] as? String
     }
 
-    /// The new app must be validly signed by the same Developer ID team, with the same identifier.
+    /// The new app must be validly signed with a Developer ID Application certificate of the same
+    /// team, with the same identifier. Releases are always Developer ID; an Apple Development
+    /// certificate (any team member's machine) isn't enough to replace an installed copy.
     private static func verifySignature(of app: URL, teamID: String) throws {
         var code: SecStaticCode?
         guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code else {
             throw UpdateError("the download isn't a signed app")
         }
         let identifier = Bundle.main.bundleIdentifier ?? "com.cadence.calendarmonitor"
-        let text = "identifier \"\(identifier)\" and anchor apple generic and certificate leaf[subject.OU] = \"\(teamID)\""
+        // 1.2.840.113635.100.6.2.6: Developer ID intermediate CA; …6.1.13: Developer ID Application leaf.
+        let text = "identifier \"\(identifier)\" and anchor apple generic"
+            + " and certificate 1[field.1.2.840.113635.100.6.2.6] exists"
+            + " and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
+            + " and certificate leaf[subject.OU] = \"\(teamID)\""
         var requirement: SecRequirement?
         guard SecRequirementCreateWithString(text as CFString, [], &requirement) == errSecSuccess, let requirement else {
             throw UpdateError("couldn't build the signature check")

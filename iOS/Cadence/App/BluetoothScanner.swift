@@ -25,6 +25,10 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDe
     /// Peripherals that weren't a Mac we want (another Cadence Mac nearby), or failed: left alone for a while.
     private var ignored: [UUID: Date] = [:]
     private static let ignoreFor: TimeInterval = 60
+    /// How long connecting to a peripheral and opening its channel may take. CoreBluetooth never
+    /// gives up on a connect by itself, and a peripheral stuck in `pending` is skipped on every later
+    /// discovery, so without this one that wandered out of range mid-way would never be tried again.
+    private static let inspectFor: TimeInterval = 15
 
     /// Whether iOS lets Cadence use Bluetooth. `.notDetermined` = `activate()` asks.
     static var authorization: CBManagerAuthorization { CBManager.authorization }
@@ -101,6 +105,12 @@ final class BluetoothScanner: NSObject, CBCentralManagerDelegate, CBPeripheralDe
             ignored[id] = nil
             pending[id] = peripheral
             central.connect(peripheral)
+            Timer.scheduledTimer(withTimeInterval: Self.inspectFor, repeats: false) { [weak self, weak peripheral] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let peripheral, self.pending[id] === peripheral else { return }
+                    self.drop(peripheral, ignore: false)
+                }
+            }
         }
     }
 

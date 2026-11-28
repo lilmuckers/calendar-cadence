@@ -52,6 +52,8 @@ final class CompanionChannel {
     /// When anything (pings included) last arrived.
     private(set) var lastHeard = Date()
     private var pinger: Timer?
+    /// Closes a channel whose transport never gets its encrypted session up.
+    private var handshakeDeadline: Timer?
     private var closed = false
 
     init(transport: CompanionTransport) {
@@ -63,9 +65,20 @@ final class CompanionChannel {
         transport.onReceive = { [weak self] data in self?.received(data) }
         transport.onClose = { [weak self] error in self?.close(error) }
         transport.start()
+        // A transport stuck before its session is up (a peer that went away mid-handshake, one
+        // without the key, or anyone nearby opening a Bluetooth channel and saying nothing) never
+        // reaches ready, so the heartbeat never starts: close it rather than keep it forever.
+        handshakeDeadline = Timer.scheduledTimer(withTimeInterval: CompanionService.timeout, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.pinger == nil else { return }
+                self.close(URLError(.timedOut))
+            }
+        }
     }
 
     private func ready() {
+        handshakeDeadline?.invalidate()
+        handshakeDeadline = nil
         lastHeard = Date()
         pinger = Timer.scheduledTimer(withTimeInterval: CompanionService.pingInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.heartbeat() }
@@ -108,6 +121,7 @@ final class CompanionChannel {
         guard !closed else { return }
         closed = true
         pinger?.invalidate()
+        handshakeDeadline?.invalidate()
         transport.onClose = nil
         transport.close()
         onClose?(error)

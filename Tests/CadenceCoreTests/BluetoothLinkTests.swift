@@ -135,6 +135,31 @@ struct BluetoothLinkTests {
         #expect(reader.takeRemainder().isEmpty)
     }
 
+    @Test func handshakeTakesOnlyItsOwnRecord() throws {
+        // A big sealed record right behind the Mac's reply must not trip the handshake's size cap.
+        let client = BluetoothHandshake.Client(key: key, identity: identity)
+        var (reply, mac, _) = try BluetoothHandshake.respond(to: client.hello) { _ in key }
+        let big = Data(repeating: 7, count: 64 * 1024)
+        let wire = BluetoothRecordReader.frame(reply) + (try mac.seal(big))
+
+        var reader = BluetoothRecordReader()
+        #expect(try reader.appendFirst(wire.prefix(10), maxLength: BluetoothHandshake.maxMessage) == nil)
+        let first = try #require(try reader.appendFirst(wire.dropFirst(10), maxLength: BluetoothHandshake.maxMessage))
+        var phone = try client.finish(first)
+        #expect(try phone.open(reader.takeRemainder()) == [big])
+    }
+
+    @Test func oversizedHandshakeIsRefusedBeforeItArrives() throws {
+        // Someone nearby without a key can't make the Mac wait for (and buffer) a huge first record.
+        var reader = BluetoothRecordReader()
+        var length = UInt32(BluetoothHandshake.maxMessage + 1).bigEndian
+        #expect(throws: BluetoothLinkError.self) {
+            try reader.appendFirst(Data(bytes: &length, count: 4), maxLength: BluetoothHandshake.maxMessage)
+        }
+        let longest = BluetoothHandshake.Client(key: key, identity: String(repeating: "x", count: 255)).hello
+        #expect(longest.count == BluetoothHandshake.maxMessage)
+    }
+
     @Test func oversizedRecordIsRefused() throws {
         var reader = BluetoothRecordReader()
         var length = UInt32(BluetoothRecordReader.maxRecord + 1).bigEndian

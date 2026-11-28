@@ -211,8 +211,8 @@ struct EnrichmentDrawerView: View {
 
     private func drawer(_ m: Meeting) -> some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        let live = m.isInProgress(at: state.now)
-        let ended = m.end <= state.now
+        let live = m.isInProgress(at: state.clock.now)
+        let ended = m.end <= state.clock.now
         let attached = state.enrichments(for: m)
         let notes = state.notesEnabled(for: m) || state.hasNotes(m) || model.mode == .review
         return VStack(alignment: .leading, spacing: 12) {
@@ -224,8 +224,8 @@ struct EnrichmentDrawerView: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ended ? "ENDED \(Theme.time(m.end))"
-                         : live ? "ENDS IN \(CountdownFormatter.clock(m.end.timeIntervalSince(state.now)))"
-                              : "STARTS IN \(CountdownFormatter.clock(m.start.timeIntervalSince(state.now)))")
+                         : live ? "ENDS IN \(CountdownFormatter.clock(m.end.timeIntervalSince(state.clock.now)))"
+                              : "STARTS IN \(CountdownFormatter.clock(m.start.timeIntervalSince(state.clock.now)))")
                         .font(.system(size: 10, weight: .heavy).monospacedDigit()).kerning(1.2)
                         .foregroundStyle(m.tint)
                     Text(m.title).font(.system(size: 17, weight: .bold, design: .rounded)).lineLimit(1)
@@ -241,7 +241,7 @@ struct EnrichmentDrawerView: View {
             }
             if !attached.isEmpty {
                 EnrichmentPanel(meeting: m, enrichments: attached, state: { state.enrichmentState($0, m) },
-                                now: state.now) { action in
+                                now: state.clock.now) { action in
                     state.applyEnrichment(action, meetingID: m.id)
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
