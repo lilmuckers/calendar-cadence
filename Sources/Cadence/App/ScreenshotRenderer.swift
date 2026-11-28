@@ -138,8 +138,10 @@ enum ScreenshotRenderer {
         state.notes.persists = false
         state.enrichments.persists = false
         func at(_ h: Int, _ m: Int) -> Date { demo.day.addingTimeInterval(Double(h * 3600 + m * 60)) }
-        let people = [Attendee(name: "Priya Shah", email: "priya@example.com"), Attendee(name: "Sam Okafor", email: "sam@example.com"),
-                      Attendee(name: "Jordan Lee", email: "jordan@example.com"), Attendee(name: "Prakash Rao", email: "prakash@example.com"),
+        let people = [Attendee(name: "Priya Shah", email: "priya@example.com", response: .accepted),
+                      Attendee(name: "Sam Okafor", email: "sam@example.com", response: .tentative),
+                      Attendee(name: "Jordan Lee", email: "jordan@example.com", response: .accepted),
+                      Attendee(name: "Prakash Rao", email: "prakash@example.com", response: .pending),
                       Attendee(name: "Room 4B", isResource: true)]
         let meetings = demo.meetings.map { m -> Meeting in
             var m = m

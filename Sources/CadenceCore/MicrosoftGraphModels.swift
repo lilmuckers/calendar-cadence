@@ -35,6 +35,8 @@ public struct GraphEvent: Decodable, Sendable {
         public var emailAddress: Email?
         /// "required", "optional" or "resource" (rooms, equipment).
         public var type: String?
+        /// Their reply (attendees only).
+        public var status: Response?
     }
 
     public var id: String
@@ -91,6 +93,17 @@ public enum GraphMapper {
         return f.date(from: String(raw.prefix(19)))
     }
 
+    /// An attendee's `status.response` ("none" means Graph doesn't know).
+    static func response(_ r: String?) -> Participation? {
+        switch r {
+        case "accepted", "organizer": return .accepted
+        case "tentativelyAccepted": return .tentative
+        case "declined": return .declined
+        case "notResponded": return .pending
+        default: return nil
+        }
+    }
+
     public static func meeting(_ e: GraphEvent, calendar: CalendarInfo, timeZone: TimeZone = .current,
                                categoryColors: [String: RGBAColor] = [:]) -> Meeting? {
         guard let start = date(e.start, in: timeZone), let end = date(e.end, in: timeZone) else { return nil }
@@ -131,7 +144,10 @@ public enum GraphMapper {
             organizer: e.organizer?.emailAddress?.name ?? e.organizer?.emailAddress?.address,
             organizerEmail: e.organizer?.emailAddress?.address,
             attendeeCount: e.attendees?.count ?? 0,
-            attendees: (e.attendees ?? []).map { Attendee(name: $0.emailAddress?.name, email: $0.emailAddress?.address, isResource: $0.type == "resource") },
+            attendees: (e.attendees ?? []).map {
+                Attendee(name: $0.emailAddress?.name, email: $0.emailAddress?.address, isResource: $0.type == "resource",
+                         response: response($0.status?.response))
+            },
             participation: participation,
             availability: availability,
             joinLink: link,

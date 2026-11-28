@@ -99,12 +99,15 @@ public struct Attendee: Codable, Hashable, Sendable {
     public var isSelf: Bool
     /// A room or piece of equipment, not a person.
     public var isResource: Bool
+    /// Their reply to the invite, when the source says (nil from older Macs and sources that don't).
+    public var response: Participation?
 
-    public init(name: String? = nil, email: String? = nil, isSelf: Bool = false, isResource: Bool = false) {
+    public init(name: String? = nil, email: String? = nil, isSelf: Bool = false, isResource: Bool = false, response: Participation? = nil) {
         self.name = name?.trimmingCharacters(in: .whitespaces).nilIfEmpty
         self.email = email?.trimmingCharacters(in: .whitespaces).lowercased().nilIfEmpty
         self.isSelf = isSelf
         self.isResource = isResource
+        self.response = response
     }
 
     /// The name to show, falling back to the email address.

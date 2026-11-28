@@ -64,9 +64,12 @@ public enum EnrichmentTools {
         case "get_enrichments":
             let m = try meeting(try required(a, "meeting_id"))
             let list = book.enrichments(for: m)
-            return Outcome(result: ["meeting_id": .string(m.id), "meeting_title": .string(m.title),
-                                    "enrichments": .array(list.map { dto($0, state: book.state($0.id, meetingID: m.id), meeting: m, now: now) })],
-                           changed: false)
+            var result: [String: JSONValue] = [
+                "meeting_id": .string(m.id), "meeting_title": .string(m.title),
+                "enrichments": .array(list.map { dto($0, state: book.state($0.id, meetingID: m.id), meeting: m, now: now) }),
+            ]
+            if !m.attendees.isEmpty { result["attendees"] = PeopleRoster.json(m, enrichments: list) }
+            return Outcome(result: .object(result), changed: false)
 
         default:
             throw MCPToolError("Unknown tool \(name).")
@@ -168,7 +171,10 @@ public enum EnrichmentTools {
     bingo: {"squares": ["synergy", "circle back", …], "size"?: 3-5 (default 5), "free_centre"?: true} — \
     needs at least size²−1 squares; extras are sampled per meeting. \
     agenda: {"items": [{"title", "minutes", "owner"?}]} (timed from the meeting start; the user ticks items done). \
-    people: {"items": [{"name", "email"?, "role"?, "notes"? (markdown), "photo_url"? (https profile picture, if you have one)}]}. \
+    people: {"items": [{"name", "email"?, "role"?, "notes"? (markdown), "photo_url"? (https profile picture, if you have one)}]} — \
+    Cadence already lists the invite's attendees and their replies on the People tab (see "attendees" in get_enrichments), \
+    so this enriches them: give each brief the attendee's email so it lands on them. Add someone not on the invite only when \
+    notes, emails or messages around the meeting show they're joining. \
     log: {"items": [{"type": "decision"|"action"|"note", "text", "owner"?, "due"?}]} (the user adds entries in the meeting). \
     stats: {"items": [{"label", "value", "delta"?, "trend"?: "up"|"down"|"flat", "up_is_good"?: true}]}. \
     pre_read: {"summary"? (markdown: what the material says and what matters for this meeting), "focus"?: ["what to look for", …], \
@@ -209,7 +215,7 @@ public enum EnrichmentTools {
                         "all_occurrences": ["type": "boolean", "description": "Default false."],
                     ], required: ["meeting_id"]), isAction: false, writes: true),
             MCPTool(name: "get_enrichments", title: "Read a meeting's attachments",
-                    description: "Everything attached to a meeting and what the user did with it: ticked checklist items, bingo squares (has_bingo), agenda progress and decisions/actions they logged. Use after a meeting (wait_for_event \"meeting.ended\") to follow up.",
+                    description: "Everything attached to a meeting and what the user did with it: ticked checklist items, bingo squares (has_bingo), agenda progress and decisions/actions they logged. Also \"attendees\": who's invited, each one's reply (accepted, tentative, declined, pending, unknown), the organizer, and which already have a brief (brief_id in enrichment_id) — what the People tab shows. Use after a meeting (wait_for_event \"meeting.ended\") to follow up.",
                     inputSchema: MCPCatalog.schema(["meeting_id": MCPCatalog.meetingID], required: ["meeting_id"]), isAction: false),
         ]
     }
