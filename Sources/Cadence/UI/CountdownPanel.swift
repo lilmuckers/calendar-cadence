@@ -229,7 +229,7 @@ struct CountdownPanelView: View {
                 JoinInMenu(meeting: m)
             }
             if !state.enrichments(for: m).isEmpty {
-                Button("Show Attached Notes…") { state.onShowEnrichments?(m) }
+                Button("View Attachments…") { state.onShowAttachments?(m) }
             }
             NotesMenu(meeting: m)
             Divider()

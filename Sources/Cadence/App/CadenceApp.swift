@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var approvals: ApprovalController?
     private var bridge: MCPBridge?
     private var drawer: EnrichmentDrawerController?
+    private var attachments: AttachmentsWindowController?
     private var welcome: WelcomeWindows?
     private let crashes = CrashReporter()
 
@@ -136,6 +137,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.drawer = drawer
         state.onShowEnrichments = { meeting in drawer.show(meeting) }
         state.onShowNotes = { meeting in drawer.showNotes(meeting) }
+        let attachments = AttachmentsWindowController(state: state)
+        self.attachments = attachments
+        state.onShowAttachments = { meeting in attachments.show(meeting) }
         observeDrawer()
 
         startUpdater(router: router)

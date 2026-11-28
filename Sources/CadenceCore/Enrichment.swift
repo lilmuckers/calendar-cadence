@@ -24,10 +24,13 @@ public struct Enrichment: Codable, Equatable, Identifiable, Sendable {
     public var sources: [EnrichmentSource]
     /// Something to do before the meeting (flagged by the assistant). Pre-reads always count as prep.
     public var prep: Bool
+    /// The meeting it was attached to, as last seen (no notes or attendees), so it can still be listed
+    /// and opened after the meeting has left the calendar window Cadence loads.
+    public var meeting: Meeting?
 
     public init(id: String, meetingID: String, seriesID: String? = nil, title: String, content: EnrichmentContent,
                 source: String = "", order: Int = 0, created: Date = Date(), updated: Date = Date(), meetingEnd: Date? = nil,
-                sources: [EnrichmentSource] = [], prep: Bool = false) {
+                sources: [EnrichmentSource] = [], prep: Bool = false, meeting: Meeting? = nil) {
         self.id = id
         self.meetingID = meetingID
         self.seriesID = seriesID
@@ -40,6 +43,15 @@ public struct Enrichment: Codable, Equatable, Identifiable, Sendable {
         self.meetingEnd = meetingEnd
         self.sources = sources
         self.prep = prep
+        self.meeting = meeting.map(Self.snapshot)
+    }
+
+    /// A meeting trimmed for storing alongside its attachments.
+    public static func snapshot(_ m: Meeting) -> Meeting {
+        var m = m
+        m.notes = nil
+        m.attendees = []
+        return m
     }
 
     public init(from decoder: Decoder) throws {
@@ -57,6 +69,7 @@ public struct Enrichment: Codable, Equatable, Identifiable, Sendable {
         // Older Macs and saved books don't have it.
         sources = (try? c.decodeIfPresent([EnrichmentSource].self, forKey: .sources)) ?? []
         prep = (try? c.decodeIfPresent(Bool.self, forKey: .prep)) ?? false
+        meeting = try? c.decodeIfPresent(Meeting.self, forKey: .meeting)
     }
 
     public var kind: String { content.kind }
@@ -473,16 +486,59 @@ public struct EnrichmentBook: Codable, Equatable, Sendable {
         return s
     }
 
-    /// Drops one-off enrichments two weeks after their meeting, series ones untouched for 90 days,
-    /// and state older than 30 days.
+    /// How long attachments (and what the user did with them) are kept, so past meetings can be looked back on.
+    public static let keepFor: TimeInterval = 365 * 86_400
+    /// Past this many, the ones for the longest-ago meetings go first.
+    public static let maxStored = 2000
+
+    /// Drops one-off enrichments a year after their meeting, series ones untouched for a year,
+    /// state with no enrichment or untouched for a year, then the oldest beyond `maxStored`.
     public mutating func prune(now: Date = Date()) {
-        let gone = items.filter { e in
-            if e.seriesID != nil { return now.timeIntervalSince(e.updated) > 90 * 86_400 }
-            return now.timeIntervalSince(e.meetingEnd ?? e.updated) > 14 * 86_400
-        }.map(\.id)
-        gone.forEach { remove(id: $0) }
+        var gone = Set(items.filter { e in
+            if e.seriesID != nil { return now.timeIntervalSince(e.updated) > Self.keepFor }
+            return now.timeIntervalSince(e.meetingEnd ?? e.updated) > Self.keepFor
+        }.map(\.id))
+        let left = items.filter { !gone.contains($0.id) }
+        if left.count > Self.maxStored {
+            // Series ones last seen longest ago, or one-offs whose meeting was longest ago.
+            let oldest = left.sorted { ($0.meetingEnd ?? $0.updated) < ($1.meetingEnd ?? $1.updated) }.prefix(left.count - Self.maxStored)
+            gone.formUnion(oldest.map(\.id))
+        }
+        items.removeAll { gone.contains($0.id) }
         let ids = Set(items.map(\.id))
-        states.removeAll { !ids.contains($0.enrichmentID) || now.timeIntervalSince($0.updated) > 30 * 86_400 }
+        states.removeAll { !ids.contains($0.enrichmentID) || now.timeIntervalSince($0.updated) > Self.keepFor }
+    }
+
+    /// Keeps stored meetings current from the meetings Cadence has loaded (titles and times change), and fills
+    /// them in for attachments saved before they were kept. Returns whether anything changed.
+    @discardableResult
+    public mutating func refreshMeetings(from known: [Meeting]) -> Bool {
+        let byID = Dictionary(known.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var changed = false
+        for i in items.indices {
+            guard let m = byID[items[i].meetingID] else { continue }
+            let snap = Enrichment.snapshot(m)
+            if items[i].meeting != snap {
+                items[i].meeting = snap
+                if items[i].seriesID == nil { items[i].meetingEnd = m.end }
+                changed = true
+            }
+        }
+        return changed
+    }
+
+    /// Every meeting with something attached: the loaded ones, then stored ones no longer loaded
+    /// (past meetings, or further ahead than Cadence looks), oldest first.
+    public func attachedMeetings(known: [Meeting]) -> [Meeting] {
+        var out: [String: Meeting] = [:]
+        for m in known where out[m.id] == nil && !m.isCanceled && items.contains(where: { $0.applies(to: m) }) { out[m.id] = m }
+        for e in items { if let m = e.meeting, out[m.id] == nil { out[m.id] = m } }
+        return out.values.sorted { ($0.start, $0.title, $0.id) < ($1.start, $1.title, $1.id) }
+    }
+
+    /// The stored copy of a meeting by id (when it's no longer loaded).
+    public func storedMeeting(id: String) -> Meeting? {
+        items.lazy.compactMap(\.meeting).first { $0.id == id }
     }
 
     /// What there is to read or do before this meeting, or nil when there's nothing.
@@ -514,6 +570,22 @@ public struct EnrichmentBook: Codable, Equatable, Sendable {
         let kept = items.filter { $0.seriesID.map(series.contains) ?? ids.contains($0.meetingID) }
         let keptIDs = Set(kept.map(\.id))
         return EnrichmentBook(items: kept, states: states.filter { keptIDs.contains($0.enrichmentID) && ids.contains($0.meetingID) })
+    }
+}
+
+/// Meetings grouped by the day they start on, for the attachments window's sidebar.
+public struct MeetingDay: Equatable, Sendable, Identifiable {
+    public var day: Date
+    public var meetings: [Meeting]
+    public var id: Date { day }
+
+    public static func group(_ meetings: [Meeting], calendar: Calendar = .current) -> [MeetingDay] {
+        var out: [MeetingDay] = []
+        for m in meetings.sorted(by: { ($0.start, $0.title) < ($1.start, $1.title) }) {
+            let day = calendar.startOfDay(for: m.start)
+            if out.last?.day == day { out[out.count - 1].meetings.append(m) } else { out.append(MeetingDay(day: day, meetings: [m])) }
+        }
+        return out
     }
 }
 

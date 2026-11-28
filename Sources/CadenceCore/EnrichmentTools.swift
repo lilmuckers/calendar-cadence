@@ -32,7 +32,7 @@ public enum EnrichmentTools {
             let stored = book.upsert(Enrichment(id: id, meetingID: m.id, seriesID: series ? m.seriesID : nil,
                                                 title: String(title.prefix(80)), content: content,
                                                 source: client, order: order, meetingEnd: series ? nil : m.end,
-                                                sources: sources, prep: a["prep"]?.boolValue ?? false), now: now)
+                                                sources: sources, prep: a["prep"]?.boolValue ?? false, meeting: m), now: now)
             return Outcome(result: ["done": true, "replaced": .bool(existing != nil),
                                     "enrichment": dto(stored, state: book.state(stored.id, meetingID: m.id), meeting: m, now: now)],
                            changed: true)

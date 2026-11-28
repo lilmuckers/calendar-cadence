@@ -78,6 +78,8 @@ final class AppState {
     @ObservationIgnored var onShowEnrichments: ((Meeting) -> Void)?
     /// Open the drawer on a meeting's notes (editing while it's on, reviewing after it ends).
     @ObservationIgnored var onShowNotes: ((Meeting) -> Void)?
+    /// Open the attachments window on a meeting (right-click → View Attachments).
+    @ObservationIgnored var onShowAttachments: ((Meeting?) -> Void)?
     /// Timeline events and reminders already sent, by key → when (pruned after two days).
     @ObservationIgnored private var sentEvents: [String: Date] = [:]
     @ObservationIgnored private var announcedClashes: Set<String>?
@@ -301,6 +303,7 @@ final class AppState {
             .flatMap { $0.meetings(from: from, to: to) }
             .sorted { ($0.start, $0.end, $0.title) < ($1.start, $1.end, $1.title) }
         planner.prune(keeping: allMeetings)
+        enrichments.mutate { $0.refreshMeetings(from: allMeetings) }
         enrichments.prune()
         notes.prune()
         pruneBookkeeping()

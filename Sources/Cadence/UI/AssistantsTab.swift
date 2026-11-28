@@ -136,7 +136,7 @@ private struct AssistantSetupView: View {
             } header: {
                 Text("Meeting attachments")
             } footer: {
-                Text("These only change what Cadence shows, so they don't ask first. One-off attachments are kept for two weeks after the meeting.")
+                Text("These only change what Cadence shows, so they don't ask first. Attachments are kept for a year, so you can look back at them: right-click a meeting → View Attachments.")
                     .font(.caption).foregroundStyle(.secondary)
             }
 
