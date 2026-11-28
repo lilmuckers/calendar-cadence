@@ -189,6 +189,7 @@ claude mcp add --scope user cadence -- "/Applications/Cadence.app/Contents/MacOS
 | `people` | Short briefs on who's in the room, with a profile picture when the assistant has one |
 | `log` | Decisions, action items and notes you capture in the meeting |
 | `stats` | Key numbers as tiles with trend arrows |
+| `pre_read` | Material to read beforehand: a summary, what to focus on, the links and a rough reading time |
 
 On the Mac a small **Notes** button sits at the bottom of the screen during the meeting (and five minutes before) and slides up into a drawer; on the iPhone, desk mode shows a **Notes** pill that opens them beside the countdown. Both are optional (*Settings → General* on the Mac, *Settings → Desk mode* on the phone), and either can open by itself when the meeting starts. Ticks, bingo squares and log entries go back to the assistant through `get_enrichments` and as `enrichment.changed` / `enrichment.bingo` events, so an automation can, say, file your action items when `meeting.ended` arrives. Attachments only change what Cadence shows, so they don't ask first; switch them off in *Settings → Assistants*. Anything for a recurring meeting can apply to every occurrence (`all_occurrences`), with ticks kept per occurrence. A Cowork task like *"Before each meeting, attach a summary of the linked docs, the links themselves and a bingo card"* is all it takes.
 

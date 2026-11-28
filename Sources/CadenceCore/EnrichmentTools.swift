@@ -165,13 +165,15 @@ public enum EnrichmentTools {
     people: {"items": [{"name", "email"?, "role"?, "notes"? (markdown), "photo_url"? (https profile picture, if you have one)}]}. \
     log: {"items": [{"type": "decision"|"action"|"note", "text", "owner"?, "due"?}]} (the user adds entries in the meeting). \
     stats: {"items": [{"label", "value", "delta"?, "trend"?: "up"|"down"|"flat", "up_is_good"?: true}]}. \
+    pre_read: {"summary"? (markdown: what the material says and what matters for this meeting), "focus"?: ["what to look for", …], \
+    "links"?: [{"title", "url", "note"?}], "reading_minutes"?} — needs a summary or at least one link; use it for material to read beforehand. \
     Give items stable "id"s if you'll rewrite them; otherwise ids come from the text, so the user's ticks survive a rewrite.
     """
 
     static var tools: [MCPTool] {
         [
             MCPTool(name: "add_enrichment", title: "Attach to a meeting",
-                    description: "Attach notes, links, a checklist, a bingo card, a timed agenda, attendee briefs, a decisions & actions log or key numbers to a meeting. The user sees them in Cadence during the meeting (Mac drawer, iPhone desk mode) and can tick things off; read that back with get_enrichments. Passing an existing id replaces it. Cite where the content came from in sources. No confirmation needed.",
+                    description: "Attach notes, links, a pre-read (material to read beforehand and what to focus on), a checklist, a bingo card, a timed agenda, attendee briefs, a decisions & actions log or key numbers to a meeting. The user sees them in Cadence during the meeting (Mac drawer, iPhone desk mode) and can tick things off; read that back with get_enrichments. Passing an existing id replaces it. Cite where the content came from in sources. No confirmation needed.",
                     inputSchema: MCPCatalog.schema([
                         "meeting_id": MCPCatalog.meetingID,
                         "kind": ["type": "string", "enum": .array(EnrichmentKind.allCases.map { .string($0.rawValue) })],
