@@ -67,6 +67,17 @@ enum ScreenshotRenderer {
         render(BannerView(meeting: design, dismiss: {}), state: state, name: "banner-prep", to: dir,
                size: CGSize(width: 460, height: 64), wallpaper: true, pad: 28)
         render(MenuBarView(), state: state, name: "menu-prep", to: dir, size: CGSize(width: 380, height: 640), wallpaper: true, pad: 28)
+        if let roadmap = demo.meetings.first(where: { $0.title == "Roadmap Planning" }) {
+            state.enrichments.mutate { book in
+                book.upsert(Enrichment(id: "demo-roadmap-read", meetingID: roadmap.id, title: "Pre-read",
+                                       content: .preRead(PreRead(summary: "Last quarter's roadmap and what slipped.", minutes: 15)),
+                                       source: "Claude", meetingEnd: roadmap.end))
+            }
+            let items = state.todaysPrep
+            render(DailyPrepView(close: {}, open: { _ in }), state: state, name: "daily-prep", to: dir,
+                   size: CGSize(width: AlertStack.width, height: DailyPrepController.height(items.count)), wallpaper: true, pad: 28)
+            state.enrichments.mutate { $0.clear(meeting: roadmap, series: false) }
+        }
         state.enrichments.mutate { $0.clear(meeting: design, series: false) }
 
         // The afternoon clash.

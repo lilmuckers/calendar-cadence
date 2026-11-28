@@ -83,6 +83,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         state.onReminder = { reminder in router.remind(reminder) }
         state.onTestMediaFade = { router.media.test() }
         let inviteReview = InviteReviewController(state: state)
+        let dailyPrep = DailyPrepController(state: state)
+        state.onDailyPrep = { items in dailyPrep.show(items) }
         self.inviteReview = inviteReview
         let showNewInvitesOnMac: ([Meeting]) -> Void = { [weak self] invites in
             guard let self else { return }
