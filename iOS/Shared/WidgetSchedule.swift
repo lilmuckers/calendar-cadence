@@ -11,9 +11,28 @@ struct WidgetMeeting: Codable, Hashable {
     var green: Double
     var blue: Double
     var hasLink: Bool
+    /// What's attached to it: an assistant's enrichments, then the user's own notes. Nil from older
+    /// builds (treated as nothing attached).
+    var attachments: [WidgetAttachment]? = nil
 
     /// Opens Cadence and joins (same link as the Live Activity).
-    var joinURL: URL { URL(string: "cadence-companion://join?id=\(id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")")! }
+    var joinURL: URL { URL(string: "cadence-companion://join?id=\(escapedID)")! }
+
+    /// Opens Cadence on this meeting, with what's attached to it.
+    var detailsURL: URL { URL(string: "cadence-companion://meeting?id=\(escapedID)")! }
+
+    private var escapedID: String { id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "" }
+}
+
+/// One thing attached to a meeting, as the widgets list it: an enrichment's title and its kind's symbol.
+struct WidgetAttachment: Codable, Hashable {
+    var title: String
+    var symbol: String
+}
+
+/// When a widget shows the day (each widget's own setting); outside it, it shows the mascot off duty.
+enum WidgetShowing: String, Codable, Hashable {
+    case always, workWeek, workDay
 }
 
 /// A stretch of the working day (`DaySegment` in CadenceCore, flattened for the widgets): before
@@ -53,6 +72,9 @@ struct WidgetSchedule: Codable, Equatable {
     var tomorrowFromHour: Int? = nil
     /// Today's and tomorrow's working-day stretches. Nil with working hours off, or from older builds.
     var segments: [WidgetSegment]? = nil
+    /// Working hours for the next week, one span per working day (none on a day off). Nil from older
+    /// builds, when the widgets show all the time whatever they're set to.
+    var workHours: [DateInterval]? = nil
 
     /// How often the widget re-reads the saved schedule on its own, in case the app's reload was dropped.
     static let refreshInterval: TimeInterval = 30 * 60
@@ -66,6 +88,28 @@ struct WidgetSchedule: Codable, Equatable {
         if meetings.contains(where: { $0.start <= now && now < $0.end }) { return nil }
         if let next = next(after: now, calendar: calendar), next.start.timeIntervalSince(now) <= Self.momentYield { return nil }
         return seg
+    }
+
+    /// Today's meetings, in order.
+    func today(at now: Date, calendar: Calendar = .current) -> [WidgetMeeting] {
+        meetings.filter { calendar.isDate($0.start, inSameDayAs: now) }
+            .sorted { ($0.start, $0.title) < ($1.start, $1.title) }
+    }
+
+    /// Today's working hours, nil on a day off (or when the app didn't say).
+    func workHours(on now: Date, calendar: Calendar = .current) -> DateInterval? {
+        workHours?.first { calendar.isDate($0.start, inSameDayAs: now) }
+    }
+
+    /// Whether a widget set to `showing` shows the day at `now`. Without working hours from the app
+    /// it always does, rather than going blank.
+    func shows(_ showing: WidgetShowing, at now: Date, calendar: Calendar = .current) -> Bool {
+        guard workHours != nil else { return true }
+        switch showing {
+        case .always: return true
+        case .workWeek: return workHours(on: now, calendar: calendar) != nil
+        case .workDay: return workHours(on: now, calendar: calendar).map { $0.start <= now && now < $0.end } ?? false
+        }
     }
 
     /// Same stages as the Mac's menu bar icon (`IconMood` in CadenceCore).
@@ -127,6 +171,9 @@ struct WidgetSchedule: Codable, Equatable {
         let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now.addingTimeInterval(86_400)
         var dates: Set<Date> = [now, midnight]
         if let from = tomorrowStart(on: now, calendar: calendar), from > now { dates.insert(from) }
+        for span in workHours ?? [] {
+            for d in [span.start, span.end] where d > now && d <= midnight { dates.insert(d) }
+        }
         for seg in segments ?? [] {
             for d in [seg.start, seg.end] where d > now && d <= midnight { dates.insert(d) }
         }

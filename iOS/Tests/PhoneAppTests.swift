@@ -201,6 +201,35 @@ struct WidgetScheduleTests {
         schedule.save(to: defaults)
         #expect(WidgetSchedule.load(from: defaults) == schedule)
     }
+
+    @Test func showsOnWorkingDaysOrHours() {
+        // Working 09:00–17:00 today, nothing tomorrow.
+        let hours = DateInterval(start: morning.addingTimeInterval(-3600), end: morning.addingTimeInterval(7 * 3600))
+        let schedule = WidgetSchedule(meetings: [], generatedAt: morning, workHours: [hours])
+        let evening = morning.addingTimeInterval(9 * 3600), tomorrow = morning.addingTimeInterval(86_400)
+        #expect(schedule.shows(.workDay, at: morning, calendar: cal))
+        #expect(!schedule.shows(.workDay, at: evening, calendar: cal))
+        #expect(schedule.shows(.workWeek, at: evening, calendar: cal))
+        #expect(!schedule.shows(.workWeek, at: tomorrow, calendar: cal))
+        #expect(schedule.shows(.always, at: tomorrow, calendar: cal))
+        // From an older app with no working hours: always shown.
+        #expect(WidgetSchedule(meetings: [], generatedAt: morning).shows(.workDay, at: evening, calendar: cal))
+        // The end of the working day redraws the widget.
+        #expect(schedule.entryDates(from: morning, calendar: cal).contains(hours.end))
+    }
+
+    @Test func todayAndMeetingLinks() throws {
+        var later = item("b&c", inMinutes: 60)
+        later.attachments = [WidgetAttachment(title: "Agenda", symbol: "list.bullet.clipboard")]
+        let schedule = WidgetSchedule(meetings: [later, item("a", inMinutes: -30), item("tomorrow", inMinutes: 1500)], generatedAt: morning)
+        #expect(schedule.today(at: morning, calendar: cal).map(\.id) == ["a", "b&c"])
+        let url = try #require(URLComponents(url: later.detailsURL, resolvingAgainstBaseURL: false))
+        #expect(url.host == "meeting")
+        #expect(url.queryItems?.first?.value == "b&c")
+        // Saved schedules from before attachments still decode.
+        let old = #"{"id":"x","title":"x","start":0,"end":60,"red":0,"green":0,"blue":0,"hasLink":false}"#
+        #expect(try JSONDecoder().decode(WidgetMeeting.self, from: Data(old.utf8)).attachments == nil)
+    }
 }
 
 @Suite("Live Activity: missed meetings")

@@ -7,6 +7,8 @@ struct CadenceWidgets: WidgetBundle {
     var body: some Widget {
         MeetingLiveActivity()
         NextMeetingWidget()
+        MeetingPrepWidget()
+        AgendaWidget()
     }
 }
 
