@@ -554,6 +554,38 @@ final class AppState {
         rebuildInvites(announce: false)
     }
 
+    /// Whether Cadence can decline `meeting` with a note (an invitation from someone else, on Google or Microsoft).
+    func canDeclineWithNote(_ meeting: Meeting) -> Bool {
+        guard ClashResolution.isDeclinable(meeting, now: now) else { return false }
+        return demoMode || actionable(meeting) { $0.canDeclineWithNote($1) } != nil
+    }
+
+    /// Declines this one occurrence of `meeting` and sends `note` to the organizer. Only matching copies
+    /// of this occurrence are marked declined; the rest of a recurring series is left as it was.
+    func declineWithNote(_ meeting: Meeting, note: String) async throws {
+        guard let (provider, target) = actionable(meeting, { $0.canDeclineWithNote($1) }) else { throw ProviderError.unsupported }
+        let note = ClashResolution.cleanNote(note) ?? ""
+        do {
+            try await track(meeting.id) { try await provider.declineWithNote(target, note: note) }
+        } catch ProviderError.http(412, _) {
+            throw DeclineError.changedMeanwhile
+        }
+        onInviteAnswered?(meeting.id)
+        allMeetings = allMeetings.map { m in
+            guard m.id == meeting.id || MeetingDeduplicator.isSameMeeting(m, meeting) else { return m }
+            var m = m
+            m.participation = .declined
+            return m
+        }
+        recompute()
+        rebuildInvites(announce: false)
+    }
+
+    enum DeclineError: LocalizedError {
+        case changedMeanwhile
+        var errorDescription: String? { "The meeting changed while sending. Try again." }
+    }
+
     /// Colour an event: stored in Google when possible, otherwise kept by Cadence. nil = back to the calendar colour.
     /// The new colour shows at once while the source saves it; it snaps back if the save fails.
     func setColor(_ meeting: Meeting, _ choice: EventColorChoice?) async throws {

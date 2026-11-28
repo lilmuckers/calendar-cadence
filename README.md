@@ -103,6 +103,8 @@ Each situation is configurable (full-screen / banner / notification / nothing), 
 
 The moment Cadence spots two meetings that overlap — real clashes, not the same invite copied onto two calendars — a card slides in at the top right asking which one you want alerts for. Your choice sticks; the other is quietly muted (🔕 in the agenda).
 
+If the other meeting is a Google or Microsoft invitation, the card then offers to decline it too, with a note to the organizer: pick a suggestion (*"Sorry, I need to attend another meeting."*) or write your own. Only that occurrence is declined, not the whole series. With three or more meetings you tick which ones to decline; any that fail say why and can be retried on their own. **Just ignore** leaves them in your calendar, muted.
+
 <br clear="right">
 
 ## ☕ Working hours and breaks

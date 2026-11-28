@@ -208,14 +208,29 @@ final class GoogleCalendarProvider: CalendarProvider {
     }
 
     func respond(_ meeting: Meeting, _ reply: RSVP) async throws {
+        try await sendReply(meeting, reply, comment: nil)
+    }
+
+    func canDeclineWithNote(_ meeting: Meeting) -> Bool { canRespond(meeting) }
+
+    func declineWithNote(_ meeting: Meeting, note: String) async throws {
+        try await sendReply(meeting, .decline, comment: note)
+    }
+
+    /// Sets our own response (and optionally the comment the organizer sees beside it) on this event.
+    /// `meeting` maps to the exact occurrence, so a recurring meeting changes only that day.
+    private func sendReply(_ meeting: Meeting, _ reply: RSVP, comment: String?) async throws {
         let (token, ref) = try await writable(meeting)
-        // PATCH replaces the whole attendee list, so fetch it and change only our own entry.
+        // PATCH replaces the whole attendee list, so fetch it and change only our own entry. The ETag
+        // makes the write fail rather than drop someone added to the list in between.
         let path = "\(eventsPath(ref.calendarID))/\(escape(ref.eventID))"
         let current = try await send("GET", path, token: token)
         guard var attendees = current["attendees"] as? [[String: Any]],
               let me = attendees.firstIndex(where: { $0["self"] as? Bool == true }) else { throw ProviderError.unsupported }
         attendees[me]["responseStatus"] = ["accept": "accepted", "tentative": "tentative", "decline": "declined"][reply.rawValue]
-        _ = try await send("PATCH", path, query: ["sendUpdates": "all"], body: ["attendees": attendees], token: token)
+        if let comment { attendees[me]["comment"] = comment }
+        _ = try await send("PATCH", path, query: ["sendUpdates": "all"], body: ["attendees": attendees],
+                           ifMatch: current["etag"] as? String, token: token)
         // Google has it; show it now and pick up the rest of the change in the background.
         updateCached(matching: ref.eventID, series: false) { $0.participation = reply.participation }
         Task { await refreshRemote() }
@@ -264,12 +279,14 @@ final class GoogleCalendarProvider: CalendarProvider {
         s.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/@#"))) ?? s
     }
 
-    private func send(_ method: String, _ path: String, query: [String: String] = [:], body: [String: Any]? = nil, token: String) async throws -> [String: Any] {
+    private func send(_ method: String, _ path: String, query: [String: String] = [:], body: [String: Any]? = nil,
+                      ifMatch: String? = nil, token: String) async throws -> [String: Any] {
         var comps = URLComponents(string: "https://www.googleapis.com/calendar/v3/" + path)!
         if !query.isEmpty { comps.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) } }
         var req = URLRequest(url: comps.url!)
         req.httpMethod = method
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let ifMatch { req.setValue(ifMatch, forHTTPHeaderField: "If-Match") }
         if let body {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
