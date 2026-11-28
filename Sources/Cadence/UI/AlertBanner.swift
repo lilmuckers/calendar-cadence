@@ -71,6 +71,7 @@ struct BannerView: View {
     let dismiss: () -> Void
 
     private var remaining: TimeInterval { meeting.start.timeIntervalSince(state.clock.now) }
+    private var prep: MeetingPrep? { state.prep(for: meeting) }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -80,10 +81,14 @@ struct BannerView: View {
                 .scaleEffect(1.3)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 1) {
-                Text(meeting.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
-                Text(remaining > 0 ? "Starts in \(CountdownFormatter.clock(remaining))" : "Started \(CountdownFormatter.short(-remaining)) ago")
+                HStack(spacing: 5) {
+                    Text(meeting.title)
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                    if let prep { PrepMark(prep: prep, tint: meeting.tint, detailed: false) }
+                }
+                Text((remaining > 0 ? "Starts in \(CountdownFormatter.clock(remaining))" : "Started \(CountdownFormatter.short(-remaining)) ago")
+                     + (prep?.shortPrepLabel.map { " · " + $0 } ?? ""))
                     .font(.system(size: 11, weight: .medium, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)

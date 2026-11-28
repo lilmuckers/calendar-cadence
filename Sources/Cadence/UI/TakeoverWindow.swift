@@ -285,10 +285,21 @@ struct TakeoverView: View {
                 }
                 .frame(maxWidth: 900)
 
+                if let prep = state.prep(for: meeting) {
+                    PrepSummaryView(prep: prep, tint: meeting.tint)
+                        .frame(maxWidth: 700)
+                }
+
                 HStack(spacing: 14) {
                     if meeting.joinLink != nil {
                         JoinButton(meeting: meeting, size: .large, afterJoin: actions.dismiss)
                             .keyboardShortcut(.defaultAction)
+                    }
+                    if !state.enrichments(for: meeting).isEmpty {
+                        GhostButton(title: "Open attachments", symbol: "paperclip") {
+                            actions.dismiss()
+                            state.onShowEnrichments?(meeting)
+                        }
                     }
                     GhostButton(title: "Snooze 1 min", symbol: "zzz", action: actions.snooze)
                     GhostButton(title: "Dismiss", symbol: "xmark", action: actions.dismiss)

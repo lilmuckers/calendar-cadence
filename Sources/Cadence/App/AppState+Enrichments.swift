@@ -7,6 +7,9 @@ extension AppState {
 
     func enrichmentState(_ e: Enrichment, _ m: Meeting) -> EnrichmentState { enrichments.state(e, m) }
 
+    /// What there is to read or do before this meeting (pre-reads, prep checklists), or nil.
+    func prep(for m: Meeting) -> MeetingPrep? { enrichments.book.prep(for: m) }
+
     /// The meeting the drawer is for: the live one with enrichments (latest started), else one starting
     /// within `leadMinutes`.
     func enrichmentFocus(leadMinutes: Double = 5) -> Meeting? {

@@ -22,10 +22,12 @@ public struct Enrichment: Codable, Equatable, Identifiable, Sendable {
     public var meetingEnd: Date?
     /// Where the assistant got the content from (documents, pages, emails…), shown as citations.
     public var sources: [EnrichmentSource]
+    /// Something to do before the meeting (flagged by the assistant). Pre-reads always count as prep.
+    public var prep: Bool
 
     public init(id: String, meetingID: String, seriesID: String? = nil, title: String, content: EnrichmentContent,
                 source: String = "", order: Int = 0, created: Date = Date(), updated: Date = Date(), meetingEnd: Date? = nil,
-                sources: [EnrichmentSource] = []) {
+                sources: [EnrichmentSource] = [], prep: Bool = false) {
         self.id = id
         self.meetingID = meetingID
         self.seriesID = seriesID
@@ -37,6 +39,7 @@ public struct Enrichment: Codable, Equatable, Identifiable, Sendable {
         self.updated = updated
         self.meetingEnd = meetingEnd
         self.sources = sources
+        self.prep = prep
     }
 
     public init(from decoder: Decoder) throws {
@@ -53,9 +56,13 @@ public struct Enrichment: Codable, Equatable, Identifiable, Sendable {
         meetingEnd = try c.decodeIfPresent(Date.self, forKey: .meetingEnd)
         // Older Macs and saved books don't have it.
         sources = (try? c.decodeIfPresent([EnrichmentSource].self, forKey: .sources)) ?? []
+        prep = (try? c.decodeIfPresent(Bool.self, forKey: .prep)) ?? false
     }
 
     public var kind: String { content.kind }
+
+    /// Prep to do before the meeting: flagged as prep, or a pre-read.
+    public var isPrep: Bool { prep || content.knownKind == .preRead }
 
     public func applies(to meeting: Meeting) -> Bool {
         if let seriesID { return seriesID == meeting.seriesID }
@@ -478,6 +485,28 @@ public struct EnrichmentBook: Codable, Equatable, Sendable {
         states.removeAll { !ids.contains($0.enrichmentID) || now.timeIntervalSince($0.updated) > 30 * 86_400 }
     }
 
+    /// What there is to read or do before this meeting, or nil when there's nothing.
+    public func prep(for meeting: Meeting) -> MeetingPrep? {
+        let list = enrichments(for: meeting).filter(\.isPrep)
+        guard !list.isEmpty else { return nil }
+        var out = MeetingPrep(enrichmentIDs: list.map(\.id))
+        for e in list {
+            switch e.content {
+            case .preRead(let p):
+                out.preReads += 1
+                if let m = p.minutes { out.readingMinutes = (out.readingMinutes ?? 0) + m }
+                out.focus += p.focus
+            case .checklist(let items):
+                out.itemsTotal += items.count
+                let done = state(e.id, meetingID: meeting.id).checked
+                out.itemsLeft += items.filter { !done.contains($0.id) }.count
+            default:
+                out.otherPrep += 1
+            }
+        }
+        return out
+    }
+
     /// Only what applies to these meetings, with their states (what the phone gets).
     public func slice(for meetings: [Meeting]) -> EnrichmentBook {
         let ids = Set(meetings.map(\.id))
@@ -485,6 +514,47 @@ public struct EnrichmentBook: Codable, Equatable, Sendable {
         let kept = items.filter { $0.seriesID.map(series.contains) ?? ids.contains($0.meetingID) }
         let keptIDs = Set(kept.map(\.id))
         return EnrichmentBook(items: kept, states: states.filter { keptIDs.contains($0.enrichmentID) && ids.contains($0.meetingID) })
+    }
+}
+
+/// A meeting's prep at a glance, for alerts and the menu bar.
+public struct MeetingPrep: Equatable, Sendable {
+    public var enrichmentIDs: [String]
+    /// How many pre-reads, and their reading time added up (nil when none gave one).
+    public var preReads = 0
+    public var readingMinutes: Int?
+    /// Points to focus on, from every pre-read, in order.
+    public var focus: [String] = []
+    /// Items on prep checklists, and how many aren't ticked yet.
+    public var itemsTotal = 0
+    public var itemsLeft = 0
+    /// Other attachments flagged as prep (notes, links…).
+    public var otherPrep = 0
+
+    public init(enrichmentIDs: [String]) { self.enrichmentIDs = enrichmentIDs }
+
+    /// Anything flagged as prep beyond the pre-reads.
+    public var hasPrep: Bool { itemsTotal > 0 || otherPrep > 0 }
+
+    /// "Pre-read · 10 min", "2 pre-reads", nil without one.
+    public var preReadLabel: String? {
+        guard preReads > 0 else { return nil }
+        let name = preReads == 1 ? "Pre-read" : "\(preReads) pre-reads"
+        return readingMinutes.map { "\(name) · \($0) min" } ?? name
+    }
+
+    /// "Prep · 2 of 4 left", "Prep done", "Prep", nil without any.
+    public var prepLabel: String? {
+        guard hasPrep else { return nil }
+        guard itemsTotal > 0 else { return "Prep" }
+        return itemsLeft == 0 ? "Prep done" : "Prep · \(itemsLeft) of \(itemsTotal) left"
+    }
+
+    /// For a subtitle: "prep 2 of 4 left", "prep done", "prep", nil without any.
+    public var shortPrepLabel: String? {
+        guard hasPrep else { return nil }
+        guard itemsTotal > 0 else { return "prep" }
+        return itemsLeft == 0 ? "prep done" : "prep \(itemsLeft) of \(itemsTotal) left"
     }
 }
 

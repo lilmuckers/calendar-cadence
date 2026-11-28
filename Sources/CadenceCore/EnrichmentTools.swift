@@ -32,7 +32,7 @@ public enum EnrichmentTools {
             let stored = book.upsert(Enrichment(id: id, meetingID: m.id, seriesID: series ? m.seriesID : nil,
                                                 title: String(title.prefix(80)), content: content,
                                                 source: client, order: order, meetingEnd: series ? nil : m.end,
-                                                sources: sources), now: now)
+                                                sources: sources, prep: a["prep"]?.boolValue ?? false), now: now)
             return Outcome(result: ["done": true, "replaced": .bool(existing != nil),
                                     "enrichment": dto(stored, state: book.state(stored.id, meetingID: m.id), meeting: m, now: now)],
                            changed: true)
@@ -45,6 +45,7 @@ public enum EnrichmentTools {
                 e.content = try EnrichmentParser.parse(kind: a["kind"]?.stringValue?.lowercased() ?? e.kind, c, seed: e.meetingID)
             }
             if let src = a["sources"] { e.sources = try EnrichmentParser.sources(src) }
+            if let prep = a["prep"]?.boolValue { e.prep = prep }
             e.source = client
             let stored = book.upsert(e, now: now)
             return Outcome(result: ["done": true, "enrichment": dto(stored, state: book.state(id, meetingID: e.meetingID), meeting: nil, now: now)],
@@ -76,7 +77,7 @@ public enum EnrichmentTools {
     public static func dto(_ e: Enrichment, state s: EnrichmentState, meeting: Meeting?, now: Date) -> JSONValue {
         var out: [String: JSONValue] = [
             "id": .string(e.id), "kind": .string(e.kind), "title": .string(e.title),
-            "all_occurrences": .bool(e.seriesID != nil), "source": .string(e.source),
+            "all_occurrences": .bool(e.seriesID != nil), "prep": .bool(e.isPrep), "source": .string(e.source),
             "updated": .string(MeetingDTO.format(e.updated)), "content": e.content.json,
         ]
         if !e.sources.isEmpty { out["sources"] = .array(e.sources.map(\.json)) }
@@ -155,6 +156,11 @@ public enum EnrichmentTools {
         ],
     ]
 
+    static let prep: JSONValue = [
+        "type": "boolean",
+        "description": "Mark this as something the user should do before the meeting (e.g. a prep checklist). Cadence flags it on the meeting's alert and in the menu bar, and counts unticked checklist items. Pre-reads always count as prep. Default false.",
+    ]
+
     static let contentDescription = """
     Shape depends on kind. markdown: {"text": "# Heading\\n- bullets, **bold**, [links](https://…), - [ ] tasks"}. \
     links: {"items": [{"title" (the link's name, shown instead of its domain), "url" (http/https/mailto), "note"?}]}. \
@@ -180,6 +186,7 @@ public enum EnrichmentTools {
                         "title": ["type": "string", "description": "Short tab title, e.g. \"Prep notes\". Defaults to the kind's name."],
                         "content": ["type": "object", "description": .string(contentDescription)],
                         "sources": sources,
+                        "prep": prep,
                         "all_occurrences": ["type": "boolean", "description": "For recurring meetings: show it in every occurrence (ticks are kept per occurrence). Default false."],
                         "id": ["type": "string", "description": "Optional id to create or replace."],
                     ], required: ["meeting_id", "kind", "content"]), isAction: false, writes: true),
@@ -190,6 +197,7 @@ public enum EnrichmentTools {
                         "title": ["type": "string"],
                         "content": ["type": "object", "description": "Same shape as add_enrichment for its kind."],
                         "sources": sources,
+                        "prep": prep,
                     ], required: ["enrichment_id"]), isAction: false, writes: true),
             MCPTool(name: "remove_enrichment", title: "Remove an attachment",
                     description: "Remove one enrichment (and what the user ticked on it).",

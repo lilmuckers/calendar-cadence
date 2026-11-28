@@ -45,6 +45,30 @@ enum ScreenshotRenderer {
         render(BannerView(meeting: design, dismiss: {}), state: state, name: "banner", to: dir,
                size: CGSize(width: 460, height: 64), wallpaper: true, pad: 28)
 
+        // The same alert with a pre-read and a prep checklist attached.
+        state.enrichments.persists = false
+        state.enrichments.mutate { book in
+            book.upsert(Enrichment(id: "demo-preread", meetingID: design.id, title: "Pre-read",
+                                   content: .preRead(PreRead(summary: "The **onboarding v3** proposal cuts the sign-up flow from six steps to three.",
+                                                             focus: ["Where drop-off moved", "Who owns the pricing step", "Launch date"],
+                                                             links: [EnrichmentLink(id: "f", title: "Onboarding v3 (Figma)", url: URL(string: "https://figma.com/file/x")!)],
+                                                             minutes: 10)),
+                                   source: "Claude", meetingEnd: design.end,
+                                   sources: [EnrichmentSource(id: "1", name: "Onboarding v3 brief")]))
+            book.upsert(Enrichment(id: "demo-prep", meetingID: design.id, title: "Prep",
+                                   content: .checklist(["Read the brief", "Pull drop-off numbers", "Draft questions", "Book follow-up"]
+                                       .enumerated().map { ChecklistItem(id: "p\($0.offset)", text: $0.element) }),
+                                   source: "Claude", order: 1, meetingEnd: design.end, prep: true))
+            book.apply(.toggle(enrichmentID: "demo-prep", itemID: "p0"), meetingID: design.id)
+            book.apply(.toggle(enrichmentID: "demo-prep", itemID: "p1"), meetingID: design.id)
+        }
+        render(TakeoverView(meeting: design, isPrimary: true, actions: .init(snooze: {}, dismiss: {})),
+               state: state, name: "takeover-prep", to: dir, size: CGSize(width: 1440, height: 900), wallpaper: true, pad: 0)
+        render(BannerView(meeting: design, dismiss: {}), state: state, name: "banner-prep", to: dir,
+               size: CGSize(width: 460, height: 64), wallpaper: true, pad: 28)
+        render(MenuBarView(), state: state, name: "menu-prep", to: dir, size: CGSize(width: 380, height: 640), wallpaper: true, pad: 28)
+        state.enrichments.mutate { $0.clear(meeting: design, series: false) }
+
         // The afternoon clash.
         state.loadDemo(demo.meetings, calendars: demo.calendars, now: at(10, 52, 41))
         if let clash = state.clashes.first {
