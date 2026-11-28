@@ -316,13 +316,87 @@ struct EnrichmentTests {
         }
     }
 
-    @Test func pruneDropsOldOneOffs() throws {
+    @Test func pruneKeepsAYearOfAttachmentsAndTheirState() throws {
         var book = EnrichmentBook()
-        _ = try add(&book, meeting(), kind: "markdown", content: ["text": "x"])
-        book.prune(now: t0.addingTimeInterval(10 * 86_400))
+        let m = meeting()
+        _ = try add(&book, m, kind: "checklist", content: ["Numbers"], extra: ["id": "c"])
+        guard case .checklist(let items) = book.enrichment(id: "c")?.content else { Issue.record("missing"); return }
+        book.apply(.toggle(enrichmentID: "c", itemID: items[0].id), meetingID: m.id, now: t0)
+        book.prune(now: t0.addingTimeInterval(200 * 86_400))
         #expect(book.items.count == 1)
-        book.prune(now: t0.addingTimeInterval(15 * 86_400))
-        #expect(book.isEmpty)
+        #expect(book.state("c", meetingID: m.id).checked == [items[0].id])
+        book.prune(now: t0.addingTimeInterval(370 * 86_400))
+        #expect(book.isEmpty && book.states.isEmpty)
+    }
+
+    @Test func pruneCapsTheBookOldestMeetingFirst() {
+        let extra = 3
+        var book = EnrichmentBook(items: (0..<(EnrichmentBook.maxStored + extra)).map { i in
+            Enrichment(id: "e\(i)", meetingID: "m\(i)", title: "N", content: .markdown("x"), updated: t0,
+                       meetingEnd: t0.addingTimeInterval(Double(i) * 60))
+        })
+        book.prune(now: t0)
+        #expect(book.items.count == EnrichmentBook.maxStored)
+        #expect(book.enrichment(id: "e0") == nil && book.enrichment(id: "e2") == nil && book.enrichment(id: "e3") != nil)
+    }
+
+    @Test func storesTheMeetingTrimmedAndKeepsItCurrent() throws {
+        var book = EnrichmentBook()
+        var m = meeting()
+        m.notes = "Long description"
+        m.attendees = [Attendee(name: "Sam", email: "sam@x.example")]
+        _ = try add(&book, m, kind: "markdown", content: ["text": "x"], extra: ["id": "n"])
+        let stored = try #require(book.enrichment(id: "n")?.meeting)
+        #expect(stored.id == m.id && stored.title == "Standup" && stored.notes == nil && stored.attendees.isEmpty)
+        // Moved and renamed in the calendar: the stored copy and pruning date follow.
+        var moved = m
+        moved.title = "Standup (moved)"
+        moved.start = t0.addingTimeInterval(3600)
+        moved.end = t0.addingTimeInterval(5400)
+        let first = book.refreshMeetings(from: [moved])
+        #expect(first)
+        #expect(book.enrichment(id: "n")?.meeting?.title == "Standup (moved)")
+        #expect(book.enrichment(id: "n")?.meetingEnd == moved.end)
+        let again = book.refreshMeetings(from: [moved])
+        #expect(!again)
+        // Saved before meetings were stored: decodes without one, then gets filled in.
+        var raw = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(book.enrichment(id: "n")!)) as? [String: Any])
+        raw.removeValue(forKey: "meeting")
+        var old = EnrichmentBook(items: [try JSONDecoder().decode(Enrichment.self, from: JSONSerialization.data(withJSONObject: raw))])
+        #expect(old.items[0].meeting == nil)
+        old.refreshMeetings(from: [moved])
+        #expect(old.items[0].meeting?.title == "Standup (moved)")
+    }
+
+    @Test func attachedMeetingsMixLoadedAndStoredOnes() throws {
+        var book = EnrichmentBook()
+        let past = meeting("past@1", start: t0.addingTimeInterval(-30 * 86_400))
+        let today = meeting("today@1")
+        let nothing = meeting("bare@1", start: t0.addingTimeInterval(600))
+        let weekly = meeting("wk@1", recurs: true, start: t0.addingTimeInterval(-7 * 86_400))
+        let weeklyNow = meeting("wk@2", recurs: true, start: t0.addingTimeInterval(7200))
+        _ = try add(&book, past, kind: "markdown", content: ["text": "old"])
+        _ = try add(&book, today, kind: "markdown", content: ["text": "now"])
+        _ = try add(&book, weekly, kind: "markdown", content: ["text": "every week"], extra: ["all_occurrences": true])
+        var renamed = today
+        renamed.title = "Standup (loaded)"
+        let list = book.attachedMeetings(known: [renamed, nothing, weeklyNow])
+        #expect(list.map(\.id) == ["past@1", "wk@1", "today@1", "wk@2"])
+        // The loaded copy wins over the stored one.
+        #expect(list.first { $0.id == "today@1" }?.title == "Standup (loaded)")
+        #expect(book.storedMeeting(id: "past@1")?.start == past.start)
+        #expect(book.storedMeeting(id: "nope") == nil)
+    }
+
+    @Test func meetingsGroupByDay() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        let a = meeting("a", start: t0.addingTimeInterval(3600))
+        let b = meeting("b", start: t0)
+        let c = meeting("c", start: t0.addingTimeInterval(86_400))
+        let days = MeetingDay.group([a, c, b], calendar: cal)
+        #expect(days.map { $0.meetings.map(\.id) } == [["b", "a"], ["c"]])
+        #expect(days[0].day == cal.startOfDay(for: t0))
     }
 
     @Test func agendaTimeline() {

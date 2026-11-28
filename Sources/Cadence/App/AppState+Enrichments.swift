@@ -7,6 +7,12 @@ extension AppState {
 
     func enrichmentState(_ e: Enrichment, _ m: Meeting) -> EnrichmentState { enrichments.state(e, m) }
 
+    /// Every meeting with attachments, loaded or stored, oldest first (the attachments window).
+    var attachedMeetings: [Meeting] { enrichments.book.attachedMeetings(known: meetings) }
+
+    /// A loaded meeting by id, else the copy stored with its attachments (past meetings).
+    func attachmentMeeting(id: String) -> Meeting? { meeting(id: id) ?? enrichments.book.storedMeeting(id: id) }
+
     /// What there is to read or do before this meeting (pre-reads, prep checklists), or nil.
     func prep(for m: Meeting) -> MeetingPrep? { enrichments.book.prep(for: m) }
 
@@ -43,7 +49,7 @@ extension AppState {
 
     /// The user ticked, marked or logged something (here or on the phone).
     func applyEnrichment(_ action: EnrichmentAction, meetingID: String) {
-        guard let m = meeting(id: meetingID), let e = enrichments.book.enrichment(id: action.enrichmentID) else { return }
+        guard let m = attachmentMeeting(id: meetingID), let e = enrichments.book.enrichment(id: action.enrichmentID) else { return }
         let before = enrichments.state(e, m)
         guard let after = enrichments.mutate({ $0.apply(action, meetingID: m.id) }) else { return }
         enrichmentsChanged()
