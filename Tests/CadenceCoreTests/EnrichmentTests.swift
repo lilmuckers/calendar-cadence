@@ -121,6 +121,66 @@ struct EnrichmentTests {
         #expect(again == c)
     }
 
+    @Test func preReadParsesLeniently() throws {
+        let c = try EnrichmentParser.parse(kind: "pre_read", [
+            "summary": "  The **Q3 plan** sets launch dates.  ",
+            "focus": ["Launch dates", ["text": "Who owns pricing"], "  "],
+            "links": [["name": "Q3 plan", "url": "https://docs.example.com/q3"], "mailto:sam@example.com"],
+            "reading_minutes": 900,
+        ], seed: "")
+        guard case .preRead(let p) = c else { Issue.record("not a pre-read"); return }
+        #expect(p.summary == "The **Q3 plan** sets launch dates.")
+        #expect(p.focus == ["Launch dates", "Who owns pricing"])
+        #expect(p.links.map { $0.displayTitle() } == ["Q3 plan", "mailto:sam@example.com"] && p.links[1].host == "Email")
+        #expect(p.minutes == 600)
+        #expect(c.knownKind == .preRead && c.kind == "pre_read" && c.tickableIDs.isEmpty)
+        // A bare string is a summary; links alone are enough.
+        #expect(try EnrichmentParser.parse(kind: "pre_read", "Skim the deck", seed: "") == .preRead(PreRead(summary: "Skim the deck")))
+        guard case .preRead(let linksOnly) = try EnrichmentParser.parse(kind: "pre_read", ["links": ["https://example.com/deck"]], seed: "")
+        else { Issue.record("not a pre-read"); return }
+        #expect(linksOnly.summary == nil && linksOnly.links.count == 1)
+    }
+
+    @Test func preReadNeedsSummaryOrLinkAndLimits() {
+        #expect(throws: MCPToolError.self) { try EnrichmentParser.parse(kind: "pre_read", ["focus": ["Dates"]], seed: "") }
+        #expect(throws: MCPToolError.self) { try EnrichmentParser.parse(kind: "pre_read", ["summary": "   "], seed: "") }
+        #expect(throws: MCPToolError.self) {
+            try EnrichmentParser.parse(kind: "pre_read", ["summary": "x", "links": [["url": "file:///etc/passwd"]]], seed: "")
+        }
+        #expect(throws: MCPToolError.self) {
+            try EnrichmentParser.parse(kind: "pre_read", ["summary": .string(String(repeating: "a", count: EnrichmentParser.maxMarkdown + 1))], seed: "")
+        }
+        #expect(throws: MCPToolError.self) {
+            try EnrichmentParser.parse(kind: "pre_read", ["summary": "x", "focus": .array((0...EnrichmentParser.maxFocus).map { .string("p\($0)") })], seed: "")
+        }
+    }
+
+    @Test func preReadRoundTripsAndOldPeersKeepIt() throws {
+        let c = EnrichmentContent.preRead(PreRead(summary: "Read it", focus: ["Dates"],
+                                                  links: [EnrichmentLink(id: "l", title: "Doc", url: URL(string: "https://x.example/doc")!, note: "p. 3")],
+                                                  minutes: 10))
+        let data = try JSONEncoder().encode(c)
+        #expect(try JSONDecoder().decode(EnrichmentContent.self, from: data) == c)
+        // A build that doesn't know the kind keeps the raw value and sends it back unchanged.
+        let raw = try JSONDecoder().decode([String: JSONValue].self, from: data)
+        let old = EnrichmentContent.unsupported(kind: "pre_read", value: raw["value"]!)
+        #expect(try JSONDecoder().decode(EnrichmentContent.self, from: JSONEncoder().encode(old)) == c)
+        #expect(c.json["links"]?.arrayValue?.first?["note"]?.stringValue == "p. 3")
+    }
+
+    @Test func preReadForOccurrenceOrSeries() throws {
+        var book = EnrichmentBook()
+        let monday = meeting("ev1@1800000000", recurs: true)
+        let tuesday = meeting("ev1@1800086400", recurs: true, start: t0.addingTimeInterval(86_400))
+        let r = try add(&book, monday, kind: "pre_read", content: ["summary": "This week's numbers"],
+                        extra: ["id": "once", "sources": [["name": "Weekly report", "url": "https://x.example/r"]]])
+        #expect(r["enrichment"]?["title"]?.stringValue == "Pre-read")
+        #expect(book.enrichment(id: "once")?.sources.map(\.name) == ["Weekly report"])
+        _ = try add(&book, monday, kind: "pre_read", content: ["links": ["https://x.example/charter"]], extra: ["id": "all", "all_occurrences": true])
+        #expect(book.enrichments(for: monday).map(\.id) == ["once", "all"])
+        #expect(book.enrichments(for: tuesday).map(\.id) == ["all"])
+    }
+
     @Test func ticksSurviveRewriteByText() throws {
         var book = EnrichmentBook()
         let m = meeting()

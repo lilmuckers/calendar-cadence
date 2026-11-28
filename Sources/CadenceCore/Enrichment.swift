@@ -65,6 +65,7 @@ public struct Enrichment: Codable, Equatable, Identifiable, Sendable {
 
 public enum EnrichmentKind: String, CaseIterable, Sendable {
     case markdown, links, checklist, bingo, agenda, people, log, stats
+    case preRead = "pre_read"
 
     public var label: String {
         switch self {
@@ -76,6 +77,7 @@ public enum EnrichmentKind: String, CaseIterable, Sendable {
         case .people: return "People"
         case .log: return "Decisions & actions"
         case .stats: return "Numbers"
+        case .preRead: return "Pre-read"
         }
     }
 
@@ -89,6 +91,7 @@ public enum EnrichmentKind: String, CaseIterable, Sendable {
         case .people: return "person.2"
         case .log: return "checkmark.seal"
         case .stats: return "chart.bar"
+        case .preRead: return "book"
         }
     }
 }
@@ -238,6 +241,22 @@ public struct StatTile: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+/// Material to read before a meeting: what to focus on, and where to find it.
+/// Has a summary or at least one link (or both).
+public struct PreRead: Codable, Equatable, Sendable {
+    /// Markdown: what the material says and why it matters for this meeting.
+    public var summary: String?
+    /// Short points to focus on while reading.
+    public var focus: [String]
+    public var links: [EnrichmentLink]
+    /// Rough reading time.
+    public var minutes: Int?
+
+    public init(summary: String? = nil, focus: [String] = [], links: [EnrichmentLink] = [], minutes: Int? = nil) {
+        self.summary = summary; self.focus = focus; self.links = links; self.minutes = minutes
+    }
+}
+
 /// The content of one enrichment. Stored and sent as `{"kind": …, "value": <assistant-shaped JSON>}`,
 /// so a kind this build doesn't know survives as `.unsupported` and is passed along untouched.
 public enum EnrichmentContent: Equatable, Sendable, Codable {
@@ -249,6 +268,7 @@ public enum EnrichmentContent: Equatable, Sendable, Codable {
     case people([PersonBrief])
     case log([LogEntry])
     case stats([StatTile])
+    case preRead(PreRead)
     case unsupported(kind: String, value: JSONValue)
 
     public var kind: String {
@@ -261,6 +281,7 @@ public enum EnrichmentContent: Equatable, Sendable, Codable {
         case .people: return "people"
         case .log: return "log"
         case .stats: return "stats"
+        case .preRead: return EnrichmentKind.preRead.rawValue
         case .unsupported(let kind, _): return kind
         }
     }
@@ -303,7 +324,7 @@ public enum EnrichmentContent: Equatable, Sendable, Codable {
         switch self {
         case .markdown(let text): return ["text": .string(text)]
         case .links(let links):
-            return items(links.map { ["id": .string($0.id), "title": .string($0.title), "url": .string($0.url.absoluteString), "note": opt($0.note)] })
+            return items(links.map(EnrichmentParser.linkJSON))
         case .checklist(let list):
             return items(list.map { ["id": .string($0.id), "text": .string($0.text)] })
         case .bingo(let card):
@@ -319,6 +340,10 @@ public enum EnrichmentContent: Equatable, Sendable, Codable {
         case .stats(let list):
             return items(list.map { ["id": .string($0.id), "label": .string($0.label), "value": .string($0.value), "delta": opt($0.delta),
                                      "trend": opt($0.trend?.rawValue), "up_is_good": .bool($0.upIsGood)] })
+        case .preRead(let p):
+            return ["summary": opt(p.summary), "focus": .array(p.focus.map(JSONValue.string)),
+                    "links": .array(p.links.map(EnrichmentParser.linkJSON)),
+                    "reading_minutes": p.minutes.map { .number(Double($0)) } ?? .null]
         case .unsupported(_, let value): return value
         }
     }
@@ -525,16 +550,7 @@ public enum EnrichmentParser {
             return .markdown(text)
         case .links:
             var ids = IDs()
-            return .links(try list(value, "links").map { v in
-                guard let raw = (v["url"]?.stringValue ?? v.stringValue)?.trimmingCharacters(in: .whitespaces),
-                      let url = URL(string: raw), let scheme = url.scheme?.lowercased(), allowedSchemes.contains(scheme) else {
-                    throw MCPToolError("Each link needs a url starting with http://, https:// or mailto:.")
-                }
-                // Assistants name links as they name sources ("name"), or call it a label; accept those too
-                // rather than dropping the name and showing just the domain.
-                let title = text(v["title"]) ?? text(v["name"]) ?? text(v["label"]) ?? text(v["text"]) ?? url.host ?? raw
-                return EnrichmentLink(id: ids.next(v["id"], url.absoluteString), title: title, url: url, note: text(v["note"]))
-            })
+            return .links(try list(value, "links").map { try link($0, ids: &ids) })
         case .checklist:
             var ids = IDs()
             return .checklist(try list(value, "checklist").map { v in
@@ -577,7 +593,44 @@ public enum EnrichmentParser {
                                 trend: v["trend"]?.stringValue.flatMap { StatTile.Trend(rawValue: $0.lowercased()) },
                                 upIsGood: v["up_is_good"]?.boolValue ?? true)
             })
+        case .preRead:
+            return .preRead(try preRead(value))
         }
+    }
+
+    public static let maxFocus = 20
+
+    private static func preRead(_ value: JSONValue) throws -> PreRead {
+        let summary = (value.stringValue ?? value["summary"]?.stringValue ?? value["text"]?.stringValue ?? value["markdown"]?.stringValue)?
+            .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        if let summary, summary.count > maxMarkdown { throw MCPToolError("pre_read summary is limited to \(maxMarkdown) characters.") }
+        let rawFocus = value["focus"]?.arrayValue ?? value["focus_on"]?.arrayValue ?? value["key_points"]?.arrayValue ?? []
+        guard rawFocus.count <= maxFocus else { throw MCPToolError("pre_read focus is limited to \(maxFocus) points.") }
+        let focus = rawFocus.compactMap { text($0) ?? text($0["text"]) }.map { String($0.prefix(300)) }
+        let rawLinks = value["links"]?.arrayValue ?? value["items"]?.arrayValue ?? []
+        guard rawLinks.count <= maxItems else { throw MCPToolError("pre_read is limited to \(maxItems) links.") }
+        var ids = IDs()
+        let links = try rawLinks.map { try link($0, ids: &ids) }
+        guard summary != nil || !links.isEmpty else {
+            throw MCPToolError("pre_read needs a summary or at least one link: {\"summary\"?, \"focus\"?: [\"…\"], \"links\"?: [{\"title\", \"url\"}], \"reading_minutes\"?}.")
+        }
+        let minutes = (value["reading_minutes"]?.intValue ?? value["minutes"]?.intValue).map { min(600, max(1, $0)) }
+        return PreRead(summary: summary, focus: focus, links: links, minutes: minutes)
+    }
+
+    private static func link(_ v: JSONValue, ids: inout IDs) throws -> EnrichmentLink {
+        guard let raw = (v["url"]?.stringValue ?? v.stringValue)?.trimmingCharacters(in: .whitespaces),
+              let url = URL(string: raw), let scheme = url.scheme?.lowercased(), allowedSchemes.contains(scheme) else {
+            throw MCPToolError("Each link needs a url starting with http://, https:// or mailto:.")
+        }
+        // Assistants name links as they name sources ("name"), or call it a label; accept those too
+        // rather than dropping the name and showing just the domain.
+        let title = text(v["title"]) ?? text(v["name"]) ?? text(v["label"]) ?? text(v["text"]) ?? url.host ?? raw
+        return EnrichmentLink(id: ids.next(v["id"], url.absoluteString), title: title, url: url, note: text(v["note"]))
+    }
+
+    static func linkJSON(_ l: EnrichmentLink) -> JSONValue {
+        ["id": .string(l.id), "title": .string(l.title), "url": .string(l.url.absoluteString), "note": l.note.map(JSONValue.string) ?? .null]
     }
 
     public static let maxSources = 20

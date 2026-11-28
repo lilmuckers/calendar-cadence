@@ -111,6 +111,41 @@ struct LinksView: View {
     }
 }
 
+// MARK: - Pre-read
+
+struct PreReadView: View {
+    let preRead: PreRead
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let minutes = preRead.minutes {
+                Label("About \(minutes) min to read", systemImage: "clock")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+            if let summary = preRead.summary { MarkdownView(text: summary) }
+            if !preRead.focus.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    EnrichmentCaption(text: "Focus on")
+                    ForEach(Array(preRead.focus.enumerated()), id: \.offset) { _, point in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Image(systemName: "scope").font(.system(size: 11, weight: .bold)).foregroundStyle(.tint)
+                            Text(MarkdownView.inline(point)).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .textSelection(.enabled)
+            }
+            if !preRead.links.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    EnrichmentCaption(text: "Read")
+                    LinksView(links: preRead.links)
+                }
+            }
+        }
+    }
+}
+
 // MARK: - Checklist
 
 struct ChecklistView: View {

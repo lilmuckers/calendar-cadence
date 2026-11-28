@@ -116,6 +116,7 @@ struct EnrichmentContentView: View {
         case .people(let people): PeopleView(people: people, tint: ctx.tint)
         case .log(let entries): LogView(enrichmentID: enrichment.id, prefilled: entries, entries: state.entries, ctx: ctx)
         case .stats(let tiles): StatsView(tiles: tiles)
+        case .preRead(let preRead): PreReadView(preRead: preRead)
         case .unsupported(let kind, _):
             Label("This is a “\(kind)” attachment. Update Cadence to see it.", systemImage: "arrow.down.app")
                 .font(.callout).foregroundStyle(.white.opacity(0.6))
