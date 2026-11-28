@@ -503,6 +503,7 @@ code { overflow-wrap: anywhere; }
 .download-btn:active { transform: translateY(0); }
 .download-btn:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
 .download-btn .apple { width: 26px; height: 32px; flex: none; }
+.download-btn .play { width: 24px; height: 28px; flex: none; }
 .download-label { display: flex; flex-direction: column; line-height: 1.25; }
 .download-label strong { font-size: 19px; font-weight: 650; }
 .download-label small { font-size: 13px; opacity: .88; font-variant-numeric: tabular-nums; }
