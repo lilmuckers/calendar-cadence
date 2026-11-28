@@ -53,6 +53,10 @@ struct EventRow: View {
                                       ? "Clash — you chose not to be alerted for this one. Right-click → Clash Alerts to change."
                                       : "Overlaps another meeting. Right-click → Clash Alerts to choose which one alerts.")
                         }
+                        if let prep = state.prep(for: meeting) {
+                            Button { state.onShowEnrichments?(meeting) } label: { PrepMark(prep: prep, tint: meeting.tint) }
+                                .buttonStyle(.plain)
+                        }
                         if case let attached = state.enrichments(for: meeting), !attached.isEmpty {
                             Button { state.onShowEnrichments?(meeting) } label: {
                                 Label("\(attached.count)", systemImage: "paperclip")

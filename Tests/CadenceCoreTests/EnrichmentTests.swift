@@ -181,6 +181,62 @@ struct EnrichmentTests {
         #expect(book.enrichments(for: tuesday).map(\.id) == ["all"])
     }
 
+    @Test func prepSummaryCountsPreReadsAndPrepChecklists() throws {
+        var book = EnrichmentBook()
+        let m = meeting()
+        #expect(book.prep(for: m) == nil)
+        // Plain attachments aren't prep.
+        _ = try add(&book, m, kind: "markdown", content: ["text": "Background"], extra: ["id": "notes"])
+        _ = try add(&book, m, kind: "checklist", content: ["Snacks"], extra: ["id": "fun"])
+        #expect(book.prep(for: m) == nil)
+        _ = try add(&book, m, kind: "pre_read", content: ["summary": "Q3 plan", "focus": ["Dates", "Pricing"], "reading_minutes": 10], extra: ["id": "pr1"])
+        _ = try add(&book, m, kind: "pre_read", content: ["links": ["https://x.example/a"], "focus": ["Risks"], "reading_minutes": 5], extra: ["id": "pr2"])
+        _ = try add(&book, m, kind: "checklist", content: ["Numbers", "Deck", "Demo", "Risks"], extra: ["id": "todo", "prep": true])
+        guard case .checklist(let items) = book.enrichment(id: "todo")?.content else { Issue.record("missing"); return }
+        book.apply(.toggle(enrichmentID: "todo", itemID: items[0].id), meetingID: m.id)
+        book.apply(.toggle(enrichmentID: "todo", itemID: items[1].id), meetingID: m.id)
+        let prep = try #require(book.prep(for: m))
+        #expect(prep.enrichmentIDs == ["pr1", "pr2", "todo"])
+        #expect(prep.preReads == 2 && prep.readingMinutes == 15)
+        #expect(prep.focus == ["Dates", "Pricing", "Risks"])
+        #expect(prep.itemsTotal == 4 && prep.itemsLeft == 2)
+        #expect(prep.preReadLabel == "2 pre-reads · 15 min")
+        #expect(prep.prepLabel == "Prep · 2 of 4 left")
+        #expect(prep.shortPrepLabel == "prep 2 of 4 left")
+        book.apply(.toggle(enrichmentID: "todo", itemID: items[2].id), meetingID: m.id)
+        book.apply(.toggle(enrichmentID: "todo", itemID: items[3].id), meetingID: m.id)
+        #expect(book.prep(for: m)?.prepLabel == "Prep done")
+    }
+
+    @Test func prepLabelsWithoutTimesOrChecklists() throws {
+        var book = EnrichmentBook()
+        let m = meeting()
+        _ = try add(&book, m, kind: "links", content: ["items": ["https://x.example/deck"]], extra: ["id": "l", "prep": true])
+        let prep = try #require(book.prep(for: m))
+        #expect(prep.preReadLabel == nil && prep.prepLabel == "Prep" && prep.otherPrep == 1)
+        _ = try add(&book, m, kind: "pre_read", content: "Skim the deck", extra: ["id": "p"])
+        #expect(book.prep(for: m)?.preReadLabel == "Pre-read")
+    }
+
+    @Test func prepFlagIsSetUpdatedReturnedAndOptionalForOldData() throws {
+        var book = EnrichmentBook()
+        let m = meeting()
+        let r = try add(&book, m, kind: "checklist", content: ["Read"], extra: ["id": "c", "prep": true])
+        #expect(r["enrichment"]?["prep"]?.boolValue == true)
+        _ = try EnrichmentTools.call("update_enrichment", ["enrichment_id": "c", "prep": false], book: &book, meeting: { _ in m }, client: "Claude")
+        #expect(book.enrichment(id: "c")?.prep == false)
+        // Leaving it out keeps it.
+        _ = try EnrichmentTools.call("update_enrichment", ["enrichment_id": "c", "prep": true], book: &book, meeting: { _ in m }, client: "Claude")
+        _ = try EnrichmentTools.call("update_enrichment", ["enrichment_id": "c", "title": "Before"], book: &book, meeting: { _ in m }, client: "Claude")
+        #expect(book.enrichment(id: "c")?.prep == true)
+        let stored = try JSONDecoder().decode(Enrichment.self, from: JSONEncoder().encode(book.enrichment(id: "c")!))
+        #expect(stored.prep)
+        // Saved books and Macs from before the flag decode as not prep.
+        var raw = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(stored)) as? [String: Any])
+        raw.removeValue(forKey: "prep")
+        #expect(try JSONDecoder().decode(Enrichment.self, from: JSONSerialization.data(withJSONObject: raw)).prep == false)
+    }
+
     @Test func ticksSurviveRewriteByText() throws {
         var book = EnrichmentBook()
         let m = meeting()
