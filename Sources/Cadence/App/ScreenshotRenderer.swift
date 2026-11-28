@@ -81,7 +81,142 @@ enum ScreenshotRenderer {
                size: CGSize(width: 520, height: 680), wallpaper: false, pad: 0)
         render(ChangelogView(purpose: .available(notes[0], state.updater), releases: notes, done: {}), state: state,
                name: "update-available", to: dir, size: CGSize(width: 520, height: 720), wallpaper: false, pad: 0)
+        renderNotes(state: state, demo: demo, to: dir)
         print("Screenshots written to \(dir.path)")
+    }
+
+    // MARK: Meeting notes
+
+    /// The notes drawer (editing, @-mentions, with attachments, reviewing afterwards), the row icon and
+    /// the Calendars setting. These hold an NSTextView, which ImageRenderer can't draw, so they're
+    /// snapshotted from a real hosting view.
+    private static func renderNotes(state: AppState, demo: Demo, to dir: URL) {
+        state.notes.persists = false
+        state.enrichments.persists = false
+        func at(_ h: Int, _ m: Int) -> Date { demo.day.addingTimeInterval(Double(h * 3600 + m * 60)) }
+        let people = [Attendee(name: "Priya Shah", email: "priya@example.com"), Attendee(name: "Sam Okafor", email: "sam@example.com"),
+                      Attendee(name: "Jordan Lee", email: "jordan@example.com"), Attendee(name: "Prakash Rao", email: "prakash@example.com"),
+                      Attendee(name: "Room 4B", isResource: true)]
+        let meetings = demo.meetings.map { m -> Meeting in
+            var m = m
+            if m.title == "Design Review" { m.attendees = people }
+            return m
+        }
+        let design = meetings.first { $0.title == "Design Review" }!
+        let text = """
+        # Design review
+        ## Decisions
+        - Ship the **new onboarding** in the 2.4 release
+        - Keep the _old_ settings screen for one more cycle
+        ## Actions
+        1. [Priya Shah](mailto:priya@example.com) to update the Figma file
+        2. [Sam Okafor](mailto:sam@example.com) to check analytics for drop-off
+        > "Fewer steps, not prettier steps" — Jordan
+
+        """
+        state.notes.mutate { book in
+            book.setEnabled(design, true)
+            book.save(design, markdown: text, now: at(11, 31))
+        }
+
+        // During the meeting: the editor fills the drawer.
+        state.loadDemo(meetings, calendars: demo.calendars, now: at(11, 32))
+        let model = DrawerModel()
+        model.meetingID = design.id
+        model.expanded = true
+        let drawerSize = CGSize(width: 560, height: 560)
+        snapshot(EnrichmentDrawerView(model: model, toggle: {}, close: {}), state: state, name: "notes-drawer", to: dir, size: drawerSize)
+
+        // Typing "@pr" with attendee briefs attached: pictures, roles and the highlighted person's brief.
+        state.enrichments.mutate { book in
+            book.upsert(Enrichment(id: "demo-people", meetingID: design.id, title: "People",
+                                   content: .people([
+                                       PersonBrief(id: "p", name: "Priya Shah", email: "priya@example.com", role: "VP Product",
+                                                   notes: "Signed off the **onboarding** goals last quarter.\n- Cares about activation rate"),
+                                       PersonBrief(id: "k", name: "Prakash Rao", email: "prakash@example.com", role: "Data analyst",
+                                                   notes: "Built the drop-off dashboard."),
+                                   ]), source: "Claude"))
+        }
+        snapshot(EnrichmentDrawerView(model: model, toggle: {}, close: {}), state: state, name: "notes-mention", to: dir,
+                 size: CGSize(width: 560, height: 640)) { host in
+            guard let tv = Self.find(NotesTextView.self, in: host) else { return }
+            tv.string = text + "Follow up with @pr"
+            tv.setSelectedRange(NSRange(location: (tv.string as NSString).length, length: 0))
+            tv.model?.refreshMentions()
+        }
+        state.enrichments.mutate { $0.clear(meeting: design, series: false) }
+
+        // With an assistant's attachments: they scroll above a fixed notes area.
+        state.enrichments.mutate { book in
+            book.upsert(Enrichment(id: "demo-agenda", meetingID: design.id, title: "Agenda",
+                                   content: .agenda([AgendaItem(id: "a", title: "Recap last week", minutes: 5),
+                                                     AgendaItem(id: "b", title: "Onboarding flow", minutes: 20, owner: "Priya"),
+                                                     AgendaItem(id: "c", title: "Settings screen", minutes: 15, owner: "Sam")]),
+                                   source: "Claude"))
+            book.upsert(Enrichment(id: "demo-links", meetingID: design.id, title: "Links",
+                                   content: .links([EnrichmentLink(id: "f", title: "Onboarding v3 (Figma)", url: URL(string: "https://figma.com/file/x")!),
+                                                    EnrichmentLink(id: "d", title: "Drop-off dashboard", url: URL(string: "https://example.com/d")!)]),
+                                   source: "Claude"))
+        }
+        snapshot(EnrichmentDrawerView(model: model, toggle: {}, close: {}), state: state, name: "notes-with-attachments", to: dir,
+                 size: CGSize(width: 560, height: 640))
+        state.enrichments.mutate { $0.clear(meeting: design, series: false) }
+
+        // The collapsed tab at the bottom of the screen.
+        model.expanded = false
+        snapshot(EnrichmentDrawerView(model: model, toggle: {}, close: {}).padding(20), state: state, name: "notes-handle", to: dir,
+                 size: CGSize(width: 210, height: 74))
+
+        // After the meeting: rendered, with Copy, Export… and Edit.
+        state.loadDemo(meetings, calendars: demo.calendars, now: at(12, 5))
+        // The @-mention shot's editor saves what it typed as it goes; put the demo notes back.
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        state.notes.mutate { $0.save(design, markdown: text, now: at(11, 44)) }
+        model.mode = .review
+        model.expanded = true
+        snapshot(EnrichmentDrawerView(model: model, toggle: {}, close: {}), state: state, name: "notes-review", to: dir, size: drawerSize)
+
+        // The menu: the note icon on the row.
+        render(MenuBarView(), state: state, name: "notes-menu", to: dir, size: CGSize(width: 380, height: 640), wallpaper: true, pad: 28)
+
+        // Settings → Calendars: the note button per calendar, on for Work.
+        state.prefs.notesCalendarIDs = [demo.work.id]
+        snapshot(CalendarsTab().background(Color(white: 0.12)), state: state, name: "notes-settings", to: dir,
+                 size: CGSize(width: 680, height: 1250), wallpaper: false)
+    }
+
+    private static func find<T: NSView>(_ type: T.Type, in view: NSView) -> T? {
+        if let v = view as? T { return v }
+        for sub in view.subviews { if let v = find(type, in: sub) { return v } }
+        return nil
+    }
+
+    /// Draws a view through a real (off-screen) window, so AppKit views inside it render too.
+    private static func snapshot<V: View>(_ view: V, state: AppState, name: String, to dir: URL, size: CGSize, wallpaper: Bool = true,
+                                          prepare: ((NSView) -> Void)? = nil) {
+        let content = view
+            .frame(width: size.width, height: size.height)
+            .background { if wallpaper { Wallpaper() } }
+            .environment(state)
+            .environment(\.colorScheme, .dark)
+        let host = NSHostingView(rootView: content)
+        host.frame = CGRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        window.orderFrontRegardless()
+        func settle() {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+            host.layoutSubtreeIfNeeded()
+        }
+        settle()
+        if let prepare { prepare(host); settle() }
+        defer { window.orderOut(nil) }
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { print("Failed to render \(name)"); return }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        guard let png = rep.representation(using: .png, properties: [:]) else { print("Failed to render \(name)"); return }
+        try? png.write(to: dir.appendingPathComponent("\(name).png"))
     }
 
     private static func render<V: View>(_ view: V, state: AppState, name: String, to dir: URL, size: CGSize, wallpaper: Bool, pad: CGFloat,

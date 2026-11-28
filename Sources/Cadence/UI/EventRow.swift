@@ -62,6 +62,15 @@ struct EventRow: View {
                             .buttonStyle(.plain)
                             .help("Attached by an assistant: " + attached.map(\.title).joined(separator: ", "))
                         }
+                        if state.hasNotes(meeting) {
+                            Button { state.onShowNotes?(meeting) } label: {
+                                Image(systemName: "note.text")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(meeting.tint)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Your notes for this meeting")
+                        }
                         if state.isAgendaOnly(meeting) {
                             Image(systemName: "bell.slash")
                                 .font(.system(size: 10))
@@ -149,6 +158,8 @@ struct EventRow: View {
                 Button("Show Attached Notes…") { state.onShowEnrichments?(meeting) }
             }
             if !meeting.isAllDay {
+                Divider()
+                NotesMenu(meeting: meeting)
                 Divider()
                 RunningLateMenu(meeting: meeting)
                 ClashAlertsMenu(meeting: meeting)

@@ -37,7 +37,7 @@ public enum MCPCatalog {
     static let meetingID: JSONValue = ["type": "string", "description": "A meeting id from get_agenda, get_next_meeting or list_invites."]
     static let date: JSONValue = ["type": "string", "description": "ISO 8601 date (2026-11-18) or date-time."]
 
-    public static let tools: [MCPTool] = baseTools + EnrichmentTools.tools
+    public static let tools: [MCPTool] = baseTools + EnrichmentTools.tools + NoteTools.tools
 
     static let baseTools: [MCPTool] = [
         MCPTool(name: "get_agenda", title: "Get agenda",
@@ -73,7 +73,7 @@ public enum MCPCatalog {
                 description: "Whether the user is presenting or on a call right now, and what the next alert is.",
                 inputSchema: schema(), isAction: false),
         MCPTool(name: "wait_for_event", title: "Wait for an event",
-                description: "Blocks until Cadence has a calendar event (meeting starting/started/ending/ended, new invite, meeting moved or cancelled, new clash, presenting or call status change) or the timeout passes. Returns events that happened since the previous call too.",
+                description: "Blocks until Cadence has a calendar event (meeting starting/started/ending/ended, new invite, meeting moved or cancelled, new clash, presenting or call status change, meeting notes saved) or the timeout passes. Returns events that happened since the previous call too.",
                 inputSchema: schema([
                     "types": ["type": "array", "items": ["type": "string"],
                               "description": "Only these event types (prefix match, e.g. \"meeting.\"). Default: all."],
@@ -170,6 +170,8 @@ public struct MeetingDTO: Codable, Equatable, Sendable {
     public var notes: String?
     /// Things assistants attached (notes, links, checklists…); see get_enrichments. Nil when none.
     public var enrichment_count: Int?
+    /// The user wrote notes for it in Cadence; see get_meeting_notes.
+    public var has_notes: Bool
 
     static let iso: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
@@ -181,7 +183,7 @@ public struct MeetingDTO: Codable, Equatable, Sendable {
     public static func format(_ d: Date) -> String { iso.string(from: d) }
 
     public init(_ m: Meeting, now: Date, inClash: Bool = false, mutedByClash: Bool = false,
-                hiddenFromPanel: Bool = false, agendaOnly: Bool = false, includeNotes: Bool = false, enrichmentCount: Int = 0) {
+                hiddenFromPanel: Bool = false, agendaOnly: Bool = false, includeNotes: Bool = false, enrichmentCount: Int = 0, hasNotes: Bool = false) {
         id = m.id
         title = m.title
         start = Self.format(m.start)
@@ -207,6 +209,7 @@ public struct MeetingDTO: Codable, Equatable, Sendable {
         hidden_from_panel = hiddenFromPanel
         agenda_only = agendaOnly
         enrichment_count = enrichmentCount > 0 ? enrichmentCount : nil
+        has_notes = hasNotes
         if includeNotes, let n = m.notes {
             let text = MeetingLinkDetector.plainText(n)
             notes = text.count > 2000 ? String(text.prefix(2000)) + "…" : (text.isEmpty ? nil : text)

@@ -31,6 +31,8 @@ final class PhoneState {
     private(set) var ownMeetings: [Meeting] = []
     /// Each paired Mac's last snapshot, by Mac id (kept after disconnecting, shown when there's nothing else).
     private(set) var snapshots: [String: CompanionSnapshot] = PhoneState.loadSnapshots()
+    /// Meeting notes from every Mac, kept 90 days (see PhoneState+Notes).
+    var savedNotes: NotesBook = PhoneState.loadNotes()
     /// The Macs' agendas in priority order: the connected Macs while any is, else every paired Mac's
     /// saved copy. Finds each Mac's own copy of a meeting for Join, Snooze, prompts and enrichments.
     private(set) var agenda = MultiMacAgenda(agendas: [])
@@ -442,6 +444,7 @@ final class PhoneState {
         case .snapshot(let snap):
             snapshots[macID] = snap
             Self.saveSnapshots(snapshots)
+            keepNotes(snap.notes)
             rebuildAgenda()
             planner.prune(keeping: meetings + ownMeetings)
             updateLiveActivity()

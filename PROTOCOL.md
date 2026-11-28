@@ -287,6 +287,7 @@ with that.
 | `enrichments` | `EnrichmentBook` (`Enrichment.swift`). Older: missing. |
 | `workSchedule` | `WorkSchedule` (`WorkSchedule.swift`). Older: missing. |
 | `joinedIDs` | Meetings joined on this Mac. Older: missing. |
+| `notes` | `NotesBook` (`MeetingNotes.swift`): the user's meeting notes for these meetings (`notes`: meeting id → `MeetingNote`, `overrides`, `overrideEnds`). Sent again after every save. Older: missing. |
 
 **`Meeting`** (`Meeting.swift`)
 

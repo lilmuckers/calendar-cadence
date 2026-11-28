@@ -56,8 +56,10 @@ public actor MCPSession {
     show the user a confirmation card in Cadence and fail if they decline. Enrichment tools (add_enrichment, \
     update_enrichment, get_enrichments…) attach notes, links, checklists, agendas, attendee briefs, a decisions log, \
     key numbers or a buzzword bingo card to a meeting without asking; the user sees them during the meeting and \
-    what they tick or log comes back in get_enrichments and as enrichment.* events. Use wait_for_event to be told \
-    about meetings starting or ending, new invites, changes, clashes and presenting/call status.
+    what they tick or log comes back in get_enrichments and as enrichment.* events. The user can also type their own \
+    markdown notes for a meeting in Cadence: read them with get_meeting_notes or list_meeting_notes, and add to them \
+    with append_meeting_note (no approval needed). Use wait_for_event to be told about meetings starting or ending, \
+    new invites, changes, clashes, presenting/call status and notes being saved (notes.saved).
     """
 
     // MARK: Incoming

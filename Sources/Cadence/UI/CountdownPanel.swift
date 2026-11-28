@@ -231,6 +231,8 @@ struct CountdownPanelView: View {
             if !state.enrichments(for: m).isEmpty {
                 Button("Show Attached Notes…") { state.onShowEnrichments?(m) }
             }
+            NotesMenu(meeting: m)
+            Divider()
             RunningLateMenu(meeting: m)
             ClashAlertsMenu(meeting: m)
             PanelVisibilityMenu(meeting: m)

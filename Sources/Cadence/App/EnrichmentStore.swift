@@ -11,6 +11,8 @@ final class EnrichmentStore {
 
     @ObservationIgnored private let file: URL
     @ObservationIgnored private var saveTask: Task<Void, Never>?
+    /// Off while rendering screenshots, so demo content never reaches the saved file.
+    @ObservationIgnored var persists = true
 
     init(file: URL? = nil) {
         let url = file ?? {
@@ -64,7 +66,7 @@ final class EnrichmentStore {
     }
 
     func saveNow() {
-        guard let data = try? Self.encoder.encode(book) else { return }
+        guard persists,  let data = try? Self.encoder.encode(book) else { return }
         try? data.write(to: file, options: .atomic)
     }
 }

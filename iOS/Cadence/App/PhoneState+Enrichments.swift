@@ -27,12 +27,13 @@ extension PhoneState {
     /// Ticks and log entries go to the Mac, so they need the link to the Mac that owns the enrichment.
     var canEditEnrichments: Bool { link.isConnected }
 
-    /// The meeting the desk's Notes button is for: a live one with attachments (latest started),
-    /// else the focused meeting if it has some.
+    /// The meeting the desk's Notes button is for: a live one with attachments or notes (latest
+    /// started), else the focused meeting if it has some.
     var deskEnrichmentMeeting: Meeting? {
         guard prefs.deskEnrichments else { return nil }
-        if let live = current.filter({ !enrichments(for: $0).isEmpty }).max(by: { $0.start < $1.start }) { return live }
-        if let f = focus?.meeting, !enrichments(for: f).isEmpty { return f }
+        let hasSome = { (m: Meeting) in !self.enrichments(for: m).isEmpty || self.hasNotes(m) }
+        if let live = current.filter(hasSome).max(by: { $0.start < $1.start }) { return live }
+        if let f = focus?.meeting, hasSome(f) { return f }
         return nil
     }
 

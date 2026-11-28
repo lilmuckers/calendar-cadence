@@ -35,6 +35,7 @@ struct MeetingRow: View {
     @Environment(PhoneState.self) private var state
     let meeting: Meeting
     var compact = false
+    @State private var showNotes = false
 
     var body: some View {
         let past = meeting.end <= state.now
@@ -52,6 +53,16 @@ struct MeetingRow: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
+            if state.hasNotes(meeting) {
+                Button { showNotes = true } label: {
+                    Image(systemName: "note.text")
+                        .font(compact ? .callout : .body)
+                        .foregroundStyle(meeting.tint)
+                        .frame(width: compact ? 30 : 34, height: compact ? 30 : 34)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Notes for \(meeting.title)")
+            }
             if meeting.joinLink != nil, meeting.end > state.now {
                 Button { state.join(meeting) } label: {
                     Image(systemName: meeting.joinLink?.service.symbol ?? "video.fill")
@@ -65,6 +76,7 @@ struct MeetingRow: View {
         }
         .opacity(past ? 0.45 : 1)
         .fixedSize(horizontal: false, vertical: true)
+        .sheet(isPresented: $showNotes) { NotesSheet(meeting: meeting) }
     }
 }
 

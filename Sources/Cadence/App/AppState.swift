@@ -76,6 +76,8 @@ final class AppState {
     @ObservationIgnored var onEvent: ((MCPEvent) -> Void)?
     /// Open the enrichment drawer for a meeting (menu bar, countdown panel).
     @ObservationIgnored var onShowEnrichments: ((Meeting) -> Void)?
+    /// Open the drawer on a meeting's notes (editing while it's on, reviewing after it ends).
+    @ObservationIgnored var onShowNotes: ((Meeting) -> Void)?
     /// Timeline events and reminders already sent, by key → when (pruned after two days).
     @ObservationIgnored private var sentEvents: [String: Date] = [:]
     @ObservationIgnored private var announcedClashes: Set<String>?
@@ -120,6 +122,8 @@ final class AppState {
     @ObservationIgnored let updater = Updater()
     /// What assistants attached to meetings. Observable on its own, like `companion`.
     @ObservationIgnored let enrichments = EnrichmentStore()
+    /// The user's own meeting notes. Observable on its own, like `enrichments`.
+    @ObservationIgnored let notes = NotesStore()
     @ObservationIgnored private let eventKit = EventKitProvider()
     @ObservationIgnored let googleAuth = GoogleAuth()
     @ObservationIgnored let microsoftAuth = MicrosoftAuth()
@@ -298,6 +302,7 @@ final class AppState {
             .sorted { ($0.start, $0.end, $0.title) < ($1.start, $1.end, $1.title) }
         planner.prune(keeping: allMeetings)
         enrichments.prune()
+        notes.prune()
         pruneBookkeeping()
         lastRefresh = Date()
         recompute()
@@ -371,7 +376,7 @@ final class AppState {
         let inClash = clashes.contains { $0.meetings.contains { $0.id == m.id } }
         let value = MeetingDTO(m, now: Date(), inClash: inClash, mutedByClash: suppressedByClash.contains(m.id),
                                hiddenFromPanel: isHiddenFromPanel(m), agendaOnly: isAgendaOnly(m),
-                               enrichmentCount: enrichments.enrichments(for: m).count)
+                               enrichmentCount: enrichments.enrichments(for: m).count, hasNotes: hasNotes(m))
         var json = (try? JSONValue(encoding: value)) ?? .null
         let conflicts = prefs.workSchedule.conflicts(for: m, overlapTolerance: prefs.clashOverlapTolerance).map(\.label)
         if !conflicts.isEmpty, case .object(var o) = json {
@@ -705,6 +710,7 @@ final class AppState {
     func loadDemo(_ demo: [Meeting], calendars: [CalendarInfo], now: Date) {
         timer?.invalidate()
         setNow(now, publish: true)
+        clock.now = now
         self.calendars = calendars
         access = .granted
         allMeetings = demo.sorted { $0.start < $1.start }
@@ -1229,7 +1235,8 @@ final class AppState {
                                  takeoverAutoDismissMinutes: prefs.takeoverAutoDismissMinutes,
                                  enrichments: enrichments.book.slice(for: mirrored),
                                  workSchedule: prefs.workSchedule,
-                                 joinedIDs: joinedIDs.isEmpty ? nil : joinedIDs.filter { id in mirrored.contains { $0.id == id } })
+                                 joinedIDs: joinedIDs.isEmpty ? nil : joinedIDs.filter { id in mirrored.contains { $0.id == id } },
+                                 notes: notes.book.slice(for: mirrored))
     }
 
     /// A meeting by id, for actions coming from the phone.
