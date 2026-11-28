@@ -11,11 +11,12 @@ import UniformTypeIdentifiers
 @Observable
 final class NotesEditorModel {
     let meetingID: String
-    private(set) var attendees: [Attendee]
+    /// Who can be mentioned: attendees, with any attendee briefs an assistant attached.
+    private(set) var people: [MentionPerson]
     /// When the notes were last written to the store.
     private(set) var savedAt: Date?
-    /// Attendees matching the "@…" being typed, best first (empty: no list).
-    private(set) var mentions: [Attendee] = []
+    /// People matching the "@…" being typed, best first (empty: no list).
+    private(set) var mentions: [MentionPerson] = []
     var mentionIndex = 0
     /// Where the caret is, top-left in the editor's own coordinates (for placing the mention list).
     private(set) var caretPoint: CGPoint = .zero
@@ -30,7 +31,7 @@ final class NotesEditorModel {
 
     init(meeting: Meeting, markdown: String, updated: Date?, save: @escaping (String) -> Void) {
         meetingID = meeting.id
-        attendees = meeting.attendees
+        people = MentionMatcher.people(attendees: meeting.attendees)
         lastSaved = markdown
         savedAt = updated
         self.save = save
@@ -39,7 +40,9 @@ final class NotesEditorModel {
     var text: String { textView?.string ?? lastSaved }
     var initialText: String { lastSaved }
 
-    func update(meeting: Meeting) { attendees = meeting.attendees }
+    func update(meeting: Meeting, briefs: [PersonBrief]) {
+        people = MentionMatcher.people(attendees: meeting.attendees, briefs: briefs)
+    }
 
     // MARK: Saving
 
@@ -109,9 +112,9 @@ final class NotesEditorModel {
             clearMentions()
             return
         }
-        let list = MentionMatcher.suggestions(found.query, attendees: attendees)
+        let list = MentionMatcher.suggestions(found.query, people: people)
         guard !list.isEmpty else { clearMentions(); return }
-        if list.map(\.label) != mentions.map(\.label) { mentionIndex = 0 }
+        if list.map(\.id) != mentions.map(\.id) { mentionIndex = 0 }
         mentions = list
         mentionRange = found.range
         caretPoint = caret(in: tv, at: found.range.location)
@@ -122,7 +125,7 @@ final class NotesEditorModel {
         mentionRange = nil
     }
 
-    func pickMention(_ a: Attendee? = nil) {
+    func pickMention(_ a: MentionPerson? = nil) {
         guard let tv = textView, let range = mentionRange else { return }
         let person = a ?? mentions[min(mentionIndex, mentions.count - 1)]
         let insert = MentionMatcher.insertion(for: person) + " "
@@ -284,8 +287,17 @@ struct NotesSection: View {
         .onAppear(perform: makeModel)
         .onChange(of: meeting.id) { _, _ in model?.flush(); model = nil; editing = false; makeModel() }
         .onChange(of: note?.markdown) { _, markdown in model?.storeChanged(markdown ?? "", updated: state.note(for: meeting)?.updated) }
-        .onChange(of: meeting.attendees) { _, _ in model?.update(meeting: meeting) }
+        .onChange(of: meeting.attendees) { _, _ in model?.update(meeting: meeting, briefs: briefs) }
+        .onChange(of: briefs) { _, list in model?.update(meeting: meeting, briefs: list) }
         .onDisappear { model?.flush() }
+    }
+
+    /// Attendee briefs from any "people" attachment on the meeting.
+    private var briefs: [PersonBrief] {
+        state.enrichments(for: meeting).flatMap { e -> [PersonBrief] in
+            if case .people(let list) = e.content { return list }
+            return []
+        }
     }
 
     private func makeModel() {
@@ -296,6 +308,7 @@ struct NotesSection: View {
             state.saveNote(m, markdown: text)
         }
         made.onEscape = onEscape
+        made.update(meeting: m, briefs: briefs)
         model = made
     }
 
@@ -331,39 +344,63 @@ struct NotesSection: View {
     }
 }
 
-/// Attendees matching what's typed after "@", just above the caret (below it on the first lines).
+/// People matching what's typed after "@", just above the caret (below it on the first lines). With
+/// attendee briefs attached, rows show the picture and role, and the highlighted person's brief.
 private struct MentionList: View {
-    static let rowHeight: CGFloat = 24
+    static let plainRow: CGFloat = 26
+    static let profileRow: CGFloat = 36
+    static let briefHeight: CGFloat = 72
     static let lineHeight: CGFloat = 18
     let model: NotesEditorModel
 
     var body: some View {
         let rows = Array(model.mentions.enumerated())
         let caret = model.caretPoint
+        let profiles = model.mentions.contains { $0.brief != nil }
+        let rowHeight = profiles ? Self.profileRow : Self.plainRow
+        let highlighted = model.mentions.indices.contains(model.mentionIndex) ? model.mentions[model.mentionIndex] : nil
+        let notes = highlighted?.notes
         // Its size is known up front, so it can be placed without measuring it.
-        let height = CGFloat(rows.count) * Self.rowHeight + 8
+        let height = CGFloat(rows.count) * rowHeight + 8 + (notes == nil ? 0 : Self.briefHeight)
         let above = caret.y - height - 2
         let y = above >= -24 ? above : caret.y + Self.lineHeight + 2
         VStack(alignment: .leading, spacing: 0) {
             ForEach(rows, id: \.offset) { i, person in
                 Button { model.pickMention(person) } label: {
-                    HStack(spacing: 6) {
-                        Text(person.label).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                        if let email = person.email, person.name != nil {
-                            Text(email).font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+                    HStack(spacing: 8) {
+                        if profiles {
+                            PersonAvatar(name: person.name, photo: person.photo, tint: .accentColor, size: 26)
+                                .scaleEffect(0.85)
+                        }
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(person.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                            if profiles, let detail = person.role ?? person.email {
+                                Text(detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                            }
                         }
                         Spacer(minLength: 0)
+                        if !profiles, let email = person.email, person.attendee?.name != nil {
+                            Text(email).font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+                        }
                     }
                     .padding(.horizontal, 8)
-                    .frame(height: Self.rowHeight)
+                    .frame(height: rowHeight)
                     .background(RoundedRectangle(cornerRadius: 5).fill(i == model.mentionIndex ? Color.accentColor.opacity(0.6) : .clear))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
+            if let notes {
+                Divider().padding(.vertical, 2)
+                MarkdownView(text: notes, compact: true)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(.horizontal, 8)
+                    .frame(height: Self.briefHeight - 5, alignment: .top)
+                    .clipped()
+            }
         }
         .padding(4)
-        .frame(width: 240)
+        .frame(width: 280)
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(white: 0.16)))
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.white.opacity(0.15)))
         .shadow(radius: 8)

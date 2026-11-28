@@ -239,17 +239,17 @@ struct EnrichmentDrawerView: View {
                 .buttonStyle(.plain)
                 .help("Close (Esc)")
             }
-            if !attached.isEmpty {
-                EnrichmentPanel(meeting: m, enrichments: attached, state: { state.enrichmentState($0, m) },
-                                now: state.clock.now) { action in
-                    state.applyEnrichment(action, meetingID: m.id)
-                }
-                .frame(maxHeight: .infinity, alignment: .top)
+            let panel = EnrichmentPanel(meeting: m, enrichments: attached, state: { state.enrichmentState($0, m) },
+                                        now: state.clock.now) { action in
+                state.applyEnrichment(action, meetingID: m.id)
             }
-            if notes {
-                NotesSection(meeting: m, review: model.mode == .review || ended, onEscape: toggle)
-                    .frame(height: attached.isEmpty ? nil : 180)
-                    .frame(maxHeight: attached.isEmpty ? .infinity : nil, alignment: .top)
+            let notesSection = NotesSection(meeting: m, review: model.mode == .review || ended, onEscape: toggle)
+            if !attached.isEmpty && notes {
+                DrawerSplit(top: panel, bottom: notesSection)
+            } else if !attached.isEmpty {
+                panel.frame(maxHeight: .infinity, alignment: .top)
+            } else if notes {
+                notesSection.frame(maxHeight: .infinity, alignment: .top)
             }
         }
         .padding(16)
@@ -259,5 +259,59 @@ struct EnrichmentDrawerView: View {
         .overlay(shape.strokeBorder(.white.opacity(0.12)))
         .clipShape(shape)
         .onExitCommand(perform: toggle)
+    }
+}
+
+/// Attachments above, notes below, with a divider to drag between them. The notes' height is
+/// remembered (Preferences.drawerNotesHeight); while dragging it's kept in view state, and saved on release.
+private struct DrawerSplit<Top: View, Bottom: View>: View {
+    @Environment(AppState.self) private var state
+    let top: Top
+    let bottom: Bottom
+    @State private var dragStart: Double?
+    @State private var dragging: Double?
+
+    static var minNotes: Double { 90 }
+    static var minTop: Double { 110 }
+    static var handle: CGFloat { 14 }
+
+    var body: some View {
+        GeometryReader { geo in
+            let total = Double(geo.size.height - Self.handle)
+            let height = clamp(dragging ?? state.prefs.drawerNotesHeight, total: total)
+            VStack(spacing: 0) {
+                top.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                divider(total: total, current: height)
+                bottom.frame(height: height, alignment: .top)
+            }
+        }
+    }
+
+    private func clamp(_ h: Double, total: Double) -> Double {
+        min(max(Self.minNotes, h), max(Self.minNotes, total - Self.minTop))
+    }
+
+    private func divider(total: Double, current: Double) -> some View {
+        Capsule().fill(.white.opacity(dragging == nil ? 0.22 : 0.45)).frame(width: 36, height: 4)
+            .frame(maxWidth: .infinity)
+            .frame(height: Self.handle)
+            .contentShape(Rectangle())
+            .onHover { inside in if inside { NSCursor.resizeUpDown.push() } else { NSCursor.pop() } }
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { g in
+                        let start = dragStart ?? current
+                        dragStart = start
+                        // Dragging up (negative y) makes the notes taller.
+                        dragging = clamp(start - Double(g.translation.height), total: total)
+                    }
+                    .onEnded { _ in
+                        if let dragging { state.prefs.drawerNotesHeight = dragging.rounded() }
+                        dragging = nil
+                        dragStart = nil
+                    }
+            )
+            .help("Drag to resize the notes")
+            .accessibilityLabel("Resize notes")
     }
 }

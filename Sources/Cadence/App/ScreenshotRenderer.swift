@@ -127,13 +127,24 @@ enum ScreenshotRenderer {
         let drawerSize = CGSize(width: 560, height: 560)
         snapshot(EnrichmentDrawerView(model: model, toggle: {}, close: {}), state: state, name: "notes-drawer", to: dir, size: drawerSize)
 
-        // Typing "@pr": the attendee list pops up above the caret.
-        snapshot(EnrichmentDrawerView(model: model, toggle: {}, close: {}), state: state, name: "notes-mention", to: dir, size: drawerSize) { host in
+        // Typing "@pr" with attendee briefs attached: pictures, roles and the highlighted person's brief.
+        state.enrichments.mutate { book in
+            book.upsert(Enrichment(id: "demo-people", meetingID: design.id, title: "People",
+                                   content: .people([
+                                       PersonBrief(id: "p", name: "Priya Shah", email: "priya@example.com", role: "VP Product",
+                                                   notes: "Signed off the **onboarding** goals last quarter.\n- Cares about activation rate"),
+                                       PersonBrief(id: "k", name: "Prakash Rao", email: "prakash@example.com", role: "Data analyst",
+                                                   notes: "Built the drop-off dashboard."),
+                                   ]), source: "Claude"))
+        }
+        snapshot(EnrichmentDrawerView(model: model, toggle: {}, close: {}), state: state, name: "notes-mention", to: dir,
+                 size: CGSize(width: 560, height: 640)) { host in
             guard let tv = Self.find(NotesTextView.self, in: host) else { return }
             tv.string = text + "Follow up with @pr"
             tv.setSelectedRange(NSRange(location: (tv.string as NSString).length, length: 0))
             tv.model?.refreshMentions()
         }
+        state.enrichments.mutate { $0.clear(meeting: design, series: false) }
 
         // With an assistant's attachments: they scroll above a fixed notes area.
         state.enrichments.mutate { book in

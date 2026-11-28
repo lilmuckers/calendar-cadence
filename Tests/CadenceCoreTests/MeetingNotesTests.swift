@@ -200,6 +200,33 @@ struct MeetingNotesTests {
         #expect(MentionMatcher.suggestions("room", attendees: people).isEmpty)
     }
 
+    @Test func briefsAddProfilesAndPeople() {
+        let attendees = [
+            Attendee(name: "Jane Doe", email: "jane@x.com"),
+            Attendee(email: "sam.okafor@x.com"),
+            Attendee(name: "Bob"),
+            Attendee(name: "Room 4", isResource: true),
+        ]
+        let briefs = [
+            PersonBrief(id: "1", name: "Jane Doe", email: "JANE@x.com", role: "PM", notes: "Owns the roadmap"),
+            PersonBrief(id: "2", name: "Sam Okafor", email: "sam.okafor@x.com", role: "Design lead"),
+            PersonBrief(id: "3", name: "Bob", role: "Finance"),
+            PersonBrief(id: "4", name: "Priya Shah", email: "priya@x.com", role: "Exec sponsor",
+                        photo: URL(string: "https://example.com/p.jpg")),
+        ]
+        let people = MentionMatcher.people(attendees: attendees, briefs: briefs)
+        #expect(people.map(\.name) == ["Jane Doe", "Sam Okafor", "Bob", "Priya Shah"])
+        #expect(people.map(\.role) == ["PM", "Design lead", "Finance", "Exec sponsor"])
+        #expect(people[0].notes == "Owns the roadmap")
+        #expect(people[1].attendee != nil)         // the address-only attendee got the brief's name
+        #expect(people[3].attendee == nil && people[3].photo != nil)
+        // Briefed people can be found and mentioned too.
+        let found = MentionMatcher.suggestions("pri", people: people)
+        #expect(found.map(\.name) == ["Priya Shah"])
+        #expect(MentionMatcher.insertion(for: found[0]) == "[Priya Shah](mailto:priya@x.com)")
+        #expect(MentionMatcher.suggestions("sam", people: people).first?.name == "Sam Okafor")
+    }
+
     @Test func insertsAMailtoLink() {
         #expect(MentionMatcher.insertion(for: Attendee(name: "Jane Doe", email: "Jane@X.com")) == "[Jane Doe](mailto:jane@x.com)")
         #expect(MentionMatcher.insertion(for: Attendee(name: "Bob")) == "Bob")

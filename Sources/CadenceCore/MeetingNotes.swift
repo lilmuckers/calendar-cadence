@@ -380,31 +380,87 @@ public enum MentionMatcher {
         CharacterSet.alphanumerics.contains(s) || s == "." || s == "-" || s == "_" || s == "'"
     }
 
-    /// Attendees matching `query`, best first: name starts with it, then a later name word, then the
-    /// email address, then anywhere in the name. Rooms and equipment are left out.
+    /// Attendees matching `query`, best first (see `suggestions(_:people:limit:)`). Rooms and equipment
+    /// are left out.
     public static func suggestions(_ query: String, attendees: [Attendee], limit: Int = 8) -> [Attendee] {
-        let q = query.lowercased()
+        suggestions(query, people: people(attendees: attendees), limit: limit).compactMap(\.attendee)
+    }
+
+    /// Who can be mentioned: the meeting's attendees (not rooms), with what an assistant's attendee
+    /// briefs say about them (matched by email, else by name), plus anyone briefed who isn't on the
+    /// invite.
+    public static func people(attendees: [Attendee], briefs: [PersonBrief] = []) -> [MentionPerson] {
         var seen = Set<String>()
-        let people = attendees.filter { !$0.isResource && seen.insert($0.email ?? $0.label.lowercased()).inserted }
-        func rank(_ a: Attendee) -> Int? {
+        var out: [MentionPerson] = attendees.filter { !$0.isResource && seen.insert($0.email ?? $0.label.lowercased()).inserted }
+            .map { MentionPerson(name: $0.label, email: $0.email, attendee: $0) }
+        for brief in briefs {
+            let email = brief.email?.lowercased()
+            let name = brief.name.trimmingCharacters(in: .whitespaces).lowercased()
+            let match = out.firstIndex { p in
+                if let email, let theirs = p.email { return email == theirs }
+                return p.name.lowercased() == name
+            } ?? out.firstIndex { $0.brief == nil && $0.name.lowercased() == name }
+            if let i = match {
+                guard out[i].brief == nil else { continue }
+                out[i].brief = brief
+                // A real name beats an address used as one.
+                if out[i].attendee?.name == nil { out[i].name = brief.name }
+                if out[i].email == nil { out[i].email = email }
+            } else if seen.insert(email ?? name).inserted {
+                out.append(MentionPerson(name: brief.name, email: email, brief: brief))
+            }
+        }
+        return out
+    }
+
+    /// People matching `query`, best first: name starts with it, then a later name word, then the
+    /// email address, then anywhere in the name.
+    public static func suggestions(_ query: String, people: [MentionPerson], limit: Int = 8) -> [MentionPerson] {
+        let q = query.lowercased()
+        func rank(_ p: MentionPerson) -> Int? {
             if q.isEmpty { return 0 }
-            let name = a.name?.lowercased() ?? ""
+            let name = p.name.lowercased()
             if name.hasPrefix(q) { return 0 }
             if name.split(whereSeparator: { $0 == " " || $0 == "-" }).dropFirst().contains(where: { $0.hasPrefix(q) }) { return 1 }
-            if let email = a.email, email.hasPrefix(q) { return 2 }
-            if name.contains(q) || (a.email?.split(separator: "@").first?.contains(q) ?? false) { return 3 }
+            if let email = p.email, email.hasPrefix(q) { return 2 }
+            if name.contains(q) || (p.email?.split(separator: "@").first?.contains(q) ?? false) { return 3 }
             return nil
         }
-        return people.compactMap { a in rank(a).map { (a, $0) } }
-            .sorted { ($0.1, $0.0.label.lowercased()) < ($1.1, $1.0.label.lowercased()) }
+        return people.compactMap { p in rank(p).map { (p, $0) } }
+            .sorted { ($0.1, $0.0.name.lowercased()) < ($1.1, $1.0.name.lowercased()) }
             .prefix(limit).map(\.0)
     }
 
     /// What a picked attendee becomes in the note: a mailto link named for them, or just the name.
     public static func insertion(for a: Attendee) -> String {
-        guard let email = a.email else { return a.label }
-        return "[\(a.label)](mailto:\(email))"
+        insertion(for: MentionPerson(name: a.label, email: a.email, attendee: a))
     }
+
+    public static func insertion(for p: MentionPerson) -> String {
+        guard let email = p.email else { return p.name }
+        return "[\(p.name)](mailto:\(email))"
+    }
+}
+
+/// Someone who can be @-mentioned: an attendee, an assistant's brief on them, or both.
+public struct MentionPerson: Equatable, Identifiable, Sendable {
+    public var name: String
+    public var email: String?
+    public var attendee: Attendee?
+    /// What an assistant's "people" attachment says about them (role, notes, photo).
+    public var brief: PersonBrief?
+
+    public init(name: String, email: String? = nil, attendee: Attendee? = nil, brief: PersonBrief? = nil) {
+        self.name = name
+        self.email = email?.lowercased()
+        self.attendee = attendee
+        self.brief = brief
+    }
+
+    public var id: String { email ?? name.lowercased() }
+    public var role: String? { brief?.role }
+    public var photo: URL? { brief?.photo }
+    public var notes: String? { brief?.notes?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty }
 }
 
 // MARK: - Export
