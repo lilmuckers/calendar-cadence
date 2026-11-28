@@ -147,12 +147,23 @@ final class EventKitProvider: CalendarProvider {
             organizerEmail: Self.email(event.organizer?.url),
             attendeeCount: event.attendees?.count ?? 0,
             attendees: (event.attendees ?? []).map { Attendee(name: $0.name, email: Self.email($0.url), isSelf: $0.isCurrentUser,
-                                                         isResource: $0.participantType == .room || $0.participantType == .resource) },
+                                                         isResource: $0.participantType == .room || $0.participantType == .resource,
+                                                         response: Self.response($0.participantStatus)) },
             participation: participation,
             availability: availability,
             joinLink: MeetingLinkDetector.detect(url: event.url, location: event.location, notes: event.notes),
             recurs: event.hasRecurrenceRules || event.isDetached
         )
+    }
+
+    private static func response(_ status: EKParticipantStatus) -> Participation? {
+        switch status {
+        case .accepted, .delegated, .completed: return .accepted
+        case .declined: return .declined
+        case .tentative: return .tentative
+        case .pending: return .pending
+        default: return nil
+        }
     }
 
     /// EventKit gives participants as `mailto:` URLs.

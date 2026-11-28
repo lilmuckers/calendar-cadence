@@ -159,6 +159,17 @@ public enum GoogleMapper {
         return s
     }
 
+    /// An attendee's `responseStatus`.
+    static func response(_ status: String?) -> Participation? {
+        switch status {
+        case "accepted": return .accepted
+        case "declined": return .declined
+        case "tentative": return .tentative
+        case "needsAction": return .pending
+        default: return nil
+        }
+    }
+
     /// `labels`: the calendar's colour labels (label id → colour), so events tagged with a label get its colour.
     public static func meeting(_ e: GoogleEvent, calendar: CalendarInfo, labels: [String: RGBAColor] = [:]) -> Meeting? {
         // Working-location and out-of-office entries aren't meetings.
@@ -166,14 +177,7 @@ public enum GoogleMapper {
         guard let start = parse(e.start), let end = parse(e.end) else { return nil }
 
         let me = e.attendees?.first { $0.isSelf == true }
-        let participation: Participation
-        switch me?.responseStatus {
-        case "accepted": participation = .accepted
-        case "declined": participation = .declined
-        case "tentative": participation = .tentative
-        case "needsAction": participation = .pending
-        default: participation = me == nil ? .accepted : .unknown
-        }
+        let participation: Participation = me.map { response($0.responseStatus) ?? .unknown } ?? .accepted
 
         let video = e.conferenceData?.entryPoints?.first { $0.entryPointType == "video" }?.uri ?? e.hangoutLink
         var link = video.flatMap { MeetingLinkDetector.firstMeetingLink(in: $0) }
@@ -194,7 +198,10 @@ public enum GoogleMapper {
             organizer: e.organizer?.displayName ?? e.organizer?.email,
             organizerEmail: e.organizer?.email,
             attendeeCount: e.attendees?.count ?? 0,
-            attendees: (e.attendees ?? []).map { Attendee(name: $0.displayName, email: $0.email, isSelf: $0.isSelf == true, isResource: $0.resource == true) },
+            attendees: (e.attendees ?? []).map {
+                Attendee(name: $0.displayName, email: $0.email, isSelf: $0.isSelf == true, isResource: $0.resource == true,
+                         response: response($0.responseStatus))
+            },
             participation: participation,
             availability: e.transparency == "transparent" ? .free : (participation == .tentative ? .tentative : .busy),
             joinLink: link,

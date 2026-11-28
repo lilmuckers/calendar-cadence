@@ -630,6 +630,74 @@ public struct MeetingPrep: Equatable, Sendable {
     }
 }
 
+// MARK: - People roster
+
+/// The People tab is always the meeting's attendees and their replies; an assistant's people attachments
+/// add to them (role, notes, photo, matched by email, else name) and can add people who aren't on the invite.
+public enum PeopleRoster {
+    /// The People tab Cadence adds when a meeting has attendees but no assistant has attached briefs.
+    public static let attendeesID = "cadence.attendees"
+
+    /// Whether the meeting has anyone besides you to list (rooms don't count).
+    public static func hasOthers(_ meeting: Meeting) -> Bool {
+        meeting.attendees.contains { !$0.isSelf && !$0.isResource }
+    }
+
+    /// What to show for a meeting: `list`, plus a People tab of its attendees when none of `list` is one.
+    public static func tabs(_ list: [Enrichment], meeting: Meeting) -> [Enrichment] {
+        guard hasOthers(meeting), !list.contains(where: { $0.content.knownKind == .people }) else { return list }
+        return list + [Enrichment(id: attendeesID, meetingID: meeting.id, title: EnrichmentKind.people.label, content: .people([]),
+                                  source: "Cadence", order: Int.max, created: .distantPast, updated: .distantPast)]
+    }
+
+    /// Who a People tab lists. The first one in `list` carries the invite (attendees, organiser and replies)
+    /// with every people attachment's briefs merged in; any later ones list just their own briefs.
+    public static func people(for e: Enrichment, in list: [Enrichment], meeting: Meeting) -> [MentionPerson] {
+        guard case .people(let own) = e.content else { return [] }
+        let tabs = list.filter { $0.content.knownKind == .people }
+        guard tabs.first?.id ?? e.id == e.id else { return MentionMatcher.people(attendees: [], briefs: own) }
+        let briefs = tabs.flatMap { t -> [PersonBrief] in if case .people(let b) = t.content { return b } else { return [] } }
+        return MentionMatcher.people(attendees: invite(meeting), briefs: tabs.isEmpty ? own : briefs)
+    }
+
+    /// The attendees, with the organiser added when the source leaves them out.
+    public static func invite(_ meeting: Meeting) -> [Attendee] {
+        var out = meeting.attendees
+        if let email = meeting.organizerEmail?.lowercased(), !out.isEmpty, !out.contains(where: { $0.email == email }) {
+            out.insert(Attendee(name: meeting.organizer, email: email, response: .accepted), at: 0)
+        }
+        return out
+    }
+
+    public static func isOrganizer(_ p: MentionPerson, of meeting: Meeting) -> Bool {
+        guard let email = p.email, let org = meeting.organizerEmail?.lowercased() else { return false }
+        return email == org
+    }
+
+    /// The attendee list for assistants (get_enrichments): who's invited, their replies, and which have a brief.
+    public static func json(_ meeting: Meeting, enrichments list: [Enrichment]) -> JSONValue {
+        let tabs = list.filter { $0.content.knownKind == .people }
+        let people = tabs.first.map { people(for: $0, in: list, meeting: meeting) }
+            ?? MentionMatcher.people(attendees: invite(meeting))
+        return .array(people.map { p in
+            var o: [String: JSONValue] = ["name": .string(p.name), "on_invite": .bool(p.attendee != nil)]
+            if let email = p.email { o["email"] = .string(email) }
+            if let a = p.attendee {
+                o["response"] = .string((a.response ?? .unknown).rawValue)
+                if a.isSelf { o["is_user"] = true }
+            }
+            if isOrganizer(p, of: meeting) { o["organizer"] = true }
+            if let b = p.brief, let tab = tabs.first(where: { t in
+                if case .people(let list) = t.content { return list.contains(b) } else { return false }
+            }) {
+                o["brief_id"] = .string(b.id)
+                o["enrichment_id"] = .string(tab.id)
+            }
+            return .object(o)
+        })
+    }
+}
+
 // MARK: - Agenda timing
 
 /// Where a timed agenda is, given when the meeting started.

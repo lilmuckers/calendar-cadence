@@ -189,7 +189,7 @@ claude mcp add --scope user cadence -- "/Applications/Cadence.app/Contents/MacOS
 | `checklist` | Things to cover or bring, ticked off as you go |
 | `bingo` | A 3×3 to 5×5 buzzword bingo card (free centre, sampled per meeting) that celebrates a line |
 | `agenda` | A timed agenda that follows the clock from the start and goes red when an item runs over |
-| `people` | Short briefs on who's in the room, with a profile picture when the assistant has one |
+| `people` | Short briefs on who's in the room, with a profile picture when the assistant has one. The People tab always lists the invite's attendees and their replies (accepted, maybe, declined, no reply); briefs land on the matching attendee, and the assistant can add someone who isn't on the invite |
 | `log` | Decisions, action items and notes you capture in the meeting |
 | `stats` | Key numbers as tiles with trend arrows |
 | `pre_read` | Material to read beforehand: a summary, what to focus on, the links and a rough reading time |

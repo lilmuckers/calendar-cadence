@@ -395,8 +395,15 @@ public enum ICSParser {
             attendees: props.filter { $0.name == "ATTENDEE" }.map { p in
                 let email = p.value.replacingOccurrences(of: "mailto:", with: "", options: .caseInsensitive)
                 let cutype = p.params["CUTYPE"]?.uppercased()
+                let response: Participation? = switch p.params["PARTSTAT"]?.uppercased() {
+                case "ACCEPTED": .accepted
+                case "DECLINED": .declined
+                case "TENTATIVE": .tentative
+                case "NEEDS-ACTION": .pending
+                default: nil
+                }
                 return Attendee(name: p.params["CN"], email: email.contains("@") ? email : nil,
-                                isResource: cutype == "ROOM" || cutype == "RESOURCE")
+                                isResource: cutype == "ROOM" || cutype == "RESOURCE", response: response)
             },
             rrule: prop("RRULE").flatMap { RecurrenceRule($0.value, timeZone: start.tz) },
             exdates: exdates,

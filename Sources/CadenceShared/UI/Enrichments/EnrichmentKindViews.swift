@@ -351,17 +351,27 @@ struct AgendaView: View {
 // MARK: - People
 
 struct PeopleView: View {
-    let people: [PersonBrief]
+    let people: [MentionPerson]
+    let meeting: Meeting
     let tint: Color
 
     var body: some View {
         VStack(spacing: 8) {
+            if people.isEmpty {
+                Text("No one else is on the invite.").font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
+            }
             ForEach(people) { p in
+                let declined = p.attendee?.response == .declined
                 EnrichmentCard {
                     HStack(alignment: .top, spacing: 10) {
                         PersonAvatar(name: p.name, photo: p.photo, tint: tint)
+                            .overlay(alignment: .bottomTrailing) { ResponseBadge(person: p) }
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(p.name).font(.system(size: 14, weight: .semibold))
+                            HStack(spacing: 6) {
+                                Text(p.name).font(.system(size: 14, weight: .semibold))
+                                    .strikethrough(declined, color: .white.opacity(0.5))
+                                ForEach(tags(p), id: \.self) { PersonTag(text: $0) }
+                            }
                             if let role = p.role { Text(role).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6)) }
                             if let email = p.email { Text(email).font(.system(size: 11)).foregroundStyle(.white.opacity(0.4)).textSelection(.enabled) }
                             if let notes = p.notes { MarkdownView(text: notes, compact: true).padding(.top, 3) }
@@ -369,13 +379,64 @@ struct PeopleView: View {
                         Spacer(minLength: 0)
                     }
                 }
+                .opacity(declined ? 0.6 : 1)
             }
         }
+    }
+
+    private func tags(_ p: MentionPerson) -> [String] {
+        var out: [String] = []
+        if p.attendee?.isSelf == true { out.append("You") }
+        if PeopleRoster.isOrganizer(p, of: meeting) { out.append("Organizer") }
+        if p.attendee == nil { out.append("Not on invite") }
+        return out
     }
 
     static func initials(_ name: String) -> String {
         let parts = name.split(separator: " ").prefix(2)
         return parts.compactMap(\.first).map(String.init).joined().uppercased()
+    }
+}
+
+/// A small mark for an attendee's reply on the corner of their avatar.
+struct ResponseBadge: View {
+    let person: MentionPerson
+
+    var body: some View {
+        if let style {
+            let (symbol, color, label) = style
+            Image(systemName: symbol)
+                .font(.system(size: 9, weight: .heavy))
+                .foregroundStyle(.white)
+                .frame(width: 15, height: 15)
+                .background(Circle().fill(color))
+                .overlay(Circle().strokeBorder(.black.opacity(0.6), lineWidth: 1.5))
+                .offset(x: 3, y: 3)
+                .accessibilityLabel(label)
+                .help(label)
+        }
+    }
+
+    private var style: (String, Color, String)? {
+        switch person.attendee?.response {
+        case .accepted?: return ("checkmark", .green, "Accepted")
+        case .tentative?: return ("questionmark", .orange, "Maybe")
+        case .declined?: return ("xmark", .red, "Declined")
+        case .pending?: return ("ellipsis", .gray, "No reply yet")
+        default: return nil
+        }
+    }
+}
+
+struct PersonTag: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.system(size: 9, weight: .bold))
+            .textCase(.uppercase)
+            .padding(.horizontal, 5).padding(.vertical, 2)
+            .background(Capsule().fill(.white.opacity(0.1)))
+            .foregroundStyle(.white.opacity(0.6))
     }
 }
 

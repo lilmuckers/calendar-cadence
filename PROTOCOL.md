@@ -300,7 +300,7 @@ with that.
 | `location`, `notes`, `url` | Optional. |
 | `organizer`, `organizerEmail` | Optional. |
 | `attendeeCount` | |
-| `attendees` | Each has `name`, `email`, `isSelf`, `isResource`. |
+| `attendees` | Each has `name`, `email`, `isSelf`, `isResource`, and `response` (`accepted`, `declined`, `tentative`, `pending`, `unknown`) when the source gives one; absent from older Macs. |
 | `participation` | `accepted`, `declined`, `tentative`, `pending` or `unknown`. |
 | `availability` | `busy`, `free`, `tentative`, `unavailable` or `unknown`. |
 | `joinLink` | `service` and `url`. |

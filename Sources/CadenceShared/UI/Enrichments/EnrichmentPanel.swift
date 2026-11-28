@@ -24,7 +24,8 @@ enum EnrichmentSourcesStyle {
 /// Tabs (one chip per enrichment) over the selected one's content.
 struct EnrichmentPanel: View {
     let meeting: Meeting
-    let enrichments: [Enrichment]
+    /// What's attached. A People tab of the meeting's attendees is added when none of them is one.
+    let attached: [Enrichment]
     let state: (Enrichment) -> EnrichmentState
     let now: Date
     var interactive = true
@@ -32,6 +33,19 @@ struct EnrichmentPanel: View {
     let onAction: (EnrichmentAction) -> Void
 
     @State private var selectedID: String?
+
+    init(meeting: Meeting, enrichments: [Enrichment], state: @escaping (Enrichment) -> EnrichmentState, now: Date,
+         interactive: Bool = true, sourcesStyle: EnrichmentSourcesStyle = .citations, onAction: @escaping (EnrichmentAction) -> Void) {
+        self.meeting = meeting
+        self.attached = enrichments
+        self.state = state
+        self.now = now
+        self.interactive = interactive
+        self.sourcesStyle = sourcesStyle
+        self.onAction = onAction
+    }
+
+    private var enrichments: [Enrichment] { PeopleRoster.tabs(attached, meeting: meeting) }
 
     private var selected: Enrichment? {
         enrichments.first { $0.id == selectedID } ?? enrichments.first
@@ -53,7 +67,7 @@ struct EnrichmentPanel: View {
             }
             if let e = selected {
                 ScrollView {
-                    EnrichmentContentView(enrichment: e, state: state(e), ctx: ctx)
+                    EnrichmentContentView(enrichment: e, all: enrichments, state: state(e), ctx: ctx)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.bottom, 8)
                         .id(e.id)
@@ -103,6 +117,8 @@ struct EnrichmentChip: View {
 /// One enrichment's content, by kind.
 struct EnrichmentContentView: View {
     let enrichment: Enrichment
+    /// Every tab on the meeting (the first People tab carries the invite).
+    let all: [Enrichment]
     let state: EnrichmentState
     let ctx: EnrichmentContext
 
@@ -113,7 +129,8 @@ struct EnrichmentContentView: View {
         case .checklist(let items): ChecklistView(enrichmentID: enrichment.id, items: items, checked: state.checked, ctx: ctx)
         case .bingo(let card): BingoView(enrichmentID: enrichment.id, card: card, marked: state.checked, ctx: ctx)
         case .agenda(let items): AgendaView(enrichmentID: enrichment.id, items: items, done: state.checked, ctx: ctx)
-        case .people(let people): PeopleView(people: people, tint: ctx.tint)
+        case .people:
+            PeopleView(people: PeopleRoster.people(for: enrichment, in: all, meeting: ctx.meeting), meeting: ctx.meeting, tint: ctx.tint)
         case .log(let entries): LogView(enrichmentID: enrichment.id, prefilled: entries, entries: state.entries, ctx: ctx)
         case .stats(let tiles): StatsView(tiles: tiles)
         case .preRead(let preRead): PreReadView(preRead: preRead)
