@@ -31,11 +31,14 @@ struct CompanionProtocolTests {
         .resolveClash(key: "a|b", choice: nil),
         .inviteHandled(meetingID: "m1"),
         .clashHandled(key: "a|b"),
+        .declineClash(key: "a|b", meetingIDs: ["b"], note: "Sorry, I need to attend another meeting."),
+        .clashDeclined(key: "a|b", results: [CompanionDeclineResult(meetingID: "b"), CompanionDeclineResult(meetingID: "c", error: "HTTP 500")]),
         .snapshot(CompanionSnapshot(macName: "Mac", generatedAt: now, meetings: [meeting(), meeting("b", link: false)],
                                     suppressedIDs: ["b"], takeoverEnabled: false, takeoverLeadSeconds: 45)),
         .alert(meeting()),
         .invitePrompt([CompanionInvite(meeting: meeting(), canRespond: true), CompanionInvite(meeting: meeting("b"), canRespond: false)]),
         .clashPrompt(CompanionClash(key: "a|b", meetings: [meeting(), meeting("b")])),
+        .clashPrompt(CompanionClash(key: "a|b", meetings: [meeting(), meeting("b")], declinable: ["b"])),
         .dismissAlert(meetingID: "a"),
         .reminder(CompanionReminder(key: "k", title: "t", body: "b", joinMeetingID: "a")),
         .media(CompanionMedia(app: .appleMusic, title: "Song", artist: "Band", isPlaying: true,
@@ -243,5 +246,11 @@ struct CompanionKeyTests {
         let message = try CompanionFraming.decodeBody(Data(json.utf8))
         guard case .hello(let hello) = message else { Issue.record("not a hello"); return }
         #expect(hello.keyID == nil && hello.proof == nil)
+    }
+
+    @Test func clashFromAnOlderMacHasNothingDeclinable() throws {
+        let json = #"{"clashPrompt":{"_0":{"key":"a|b","meetings":[]}}}"#
+        guard case .clashPrompt(let clash) = try CompanionFraming.decodeBody(Data(json.utf8)) else { Issue.record("not a clash"); return }
+        #expect(clash.declinable == nil)
     }
 }

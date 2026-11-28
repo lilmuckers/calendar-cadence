@@ -39,6 +39,7 @@ final class PhonePrompts {
             self?.hub.broadcast(.inviteHandled(meetingID: id))
         }
         hub.onResolveClash = { [weak self] key, choice in self?.resolve(key, choice) }
+        hub.onDeclineClash = { [weak self] key, ids, note in self?.decline(key, ids, note) }
         hub.onPhoneConnected = { [weak self] in self?.resend() }
         hub.onPhonesGone = { [weak self] in self?.handBack() }
         hub.onDisplayChanged = { [weak self] in
@@ -60,7 +61,13 @@ final class PhonePrompts {
         if phoneOnly { phoneOnlyClashes.insert(clash.key) } else { showClashOnMac(clash) }
         guard toPhone else { return }
         clashes[clash.key] = clash
-        hub.broadcast(.clashPrompt(CompanionClash(key: clash.key, meetings: clash.meetings)))
+        hub.broadcast(.clashPrompt(companion(clash)))
+    }
+
+    /// The clash as the phone sees it, with the meetings this Mac could decline for it.
+    private func companion(_ clash: Clash) -> CompanionClash {
+        CompanionClash(key: clash.key, meetings: clash.meetings,
+                       declinable: clash.meetings.filter { state.canDeclineWithNote($0) }.map(\.id))
     }
 
     func newInvites(_ meetings: [Meeting]) {
@@ -79,7 +86,7 @@ final class PhonePrompts {
     private func resend() {
         prune()
         sendInvites(invites.values.sorted { $0.start < $1.start })
-        for clash in clashes.values { hub.broadcast(.clashPrompt(CompanionClash(key: clash.key, meetings: clash.meetings))) }
+        for clash in clashes.values { hub.broadcast(.clashPrompt(companion(clash))) }
     }
 
     /// No phone left: whatever only it was showing comes up on the Mac.
@@ -129,6 +136,31 @@ final class PhonePrompts {
         hub.broadcast(.clashHandled(key: key))
         dismissClashOnMac(key)
         if let clash { state.resolveClash(clash, choice: choice) }
+    }
+
+    /// Declines the asked-for meetings of a clash, one at a time, and tells the phone how each went.
+    /// The clash itself stays open: the phone settles it once everything it wanted is declined.
+    private func decline(_ key: String, _ ids: [String], _ note: String) {
+        guard let clash = clashes[key] ?? state.clashes.first(where: { $0.key == key }) else {
+            hub.broadcast(.clashDeclined(key: key, results: ids.map { CompanionDeclineResult(meetingID: $0, error: "That clash is over.") }))
+            return
+        }
+        Task { [state, hub] in
+            var results: [CompanionDeclineResult] = []
+            for id in ids {
+                guard let meeting = clash.meetings.first(where: { $0.id == id }) else {
+                    results.append(CompanionDeclineResult(meetingID: id, error: "Not part of this clash."))
+                    continue
+                }
+                do {
+                    try await state.declineWithNote(meeting, note: note)
+                    results.append(CompanionDeclineResult(meetingID: id))
+                } catch {
+                    results.append(CompanionDeclineResult(meetingID: id, error: error.localizedDescription))
+                }
+            }
+            hub.broadcast(.clashDeclined(key: key, results: results))
+        }
     }
 
     // MARK: Settled on the Mac

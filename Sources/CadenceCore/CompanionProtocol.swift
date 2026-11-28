@@ -151,10 +151,25 @@ public struct CompanionReminder: Codable, Equatable, Sendable {
 public struct CompanionClash: Codable, Equatable, Sendable {
     public var key: String
     public var meetings: [Meeting]
+    /// The meetings this Mac can decline with a note (`CompanionMessage.declineClash`).
+    /// Nil from older Macs, which can't: the phone then only offers to pick one.
+    public var declinable: [String]?
 
-    public init(key: String, meetings: [Meeting]) {
+    public init(key: String, meetings: [Meeting], declinable: [String]? = nil) {
         self.key = key
         self.meetings = meetings
+        self.declinable = declinable
+    }
+}
+
+/// How declining one meeting of a clash went on the Mac: nil error = declined, note sent.
+public struct CompanionDeclineResult: Codable, Equatable, Sendable {
+    public var meetingID: String
+    public var error: String?
+
+    public init(meetingID: String, error: String? = nil) {
+        self.meetingID = meetingID
+        self.error = error
     }
 }
 
@@ -266,6 +281,9 @@ public enum CompanionMessage: Codable, Equatable, Sendable {
     case inviteLater(meetingID: String)
     /// Settle a clash: a meeting id, "all", or nil for "decide later".
     case resolveClash(key: String, choice: String?)
+    /// Decline these meetings of a clash with a note to their organizers. Only sent for meetings the
+    /// Mac listed in `CompanionClash.declinable`; it answers with `clashDeclined`.
+    case declineClash(key: String, meetingIDs: [String], note: String)
     /// Tick an item, mark a bingo square or log an entry on an enrichment. Older Macs skip it.
     case enrichmentAction(meetingID: String, action: EnrichmentAction)
     /// Join a meeting this Mac may not have on its own calendars (a phone paired with several Macs
@@ -297,6 +315,8 @@ public enum CompanionMessage: Codable, Equatable, Sendable {
     case clashPrompt(CompanionClash)
     /// The clash was settled (on either side): close its pop-up.
     case clashHandled(key: String)
+    /// How each decline asked for with `declineClash` went.
+    case clashDeclined(key: String, results: [CompanionDeclineResult])
     // Both (older peers skip these)
     /// What's playing on the sender's side; nil = nothing.
     case media(CompanionMedia?)

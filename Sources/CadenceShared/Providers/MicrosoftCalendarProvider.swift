@@ -131,6 +131,18 @@ final class MicrosoftCalendarProvider: CalendarProvider {
         Task { await refreshRemote() }
     }
 
+    func canDeclineWithNote(_ meeting: Meeting) -> Bool { canRespond(meeting) }
+
+    /// Graph's decline takes the note as `comment` and sends it with the response. The event id is
+    /// the occurrence's own (calendarView expands series), so only that day is declined.
+    func declineWithNote(_ meeting: Meeting, note: String) async throws {
+        guard let account, let eventID = refs[meeting.id] else { throw ProviderError.unsupported }
+        if account.canWrite == false { throw ProviderError.needsReconnect(account.label) }
+        let token = try await auth.validAccessToken(for: account)
+        try await post("me/events/\(escape(eventID))/decline", body: ["comment": note, "sendResponse": true], token: token)
+        Task { await refreshRemote() }
+    }
+
     // MARK: HTTP
 
     private func escape(_ s: String) -> String {

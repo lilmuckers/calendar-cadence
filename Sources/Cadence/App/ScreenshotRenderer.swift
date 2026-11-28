@@ -85,6 +85,15 @@ enum ScreenshotRenderer {
         if let clash = state.clashes.first {
             render(ClashPromptView(clash: clash, choose: { _ in }), state: state, name: "clash", to: dir,
                    size: CGSize(width: 340, height: CGFloat(118 + clash.meetings.count * 54)), wallpaper: true, pad: 28)
+            if let kept = clash.meetings.first(where: { !$0.isBreak }) {
+                let others = ClashResolution.others(in: clash, keeping: kept.id)
+                render(ClashResolutionPane(clash: clash, kept: kept, back: {}, done: {})
+                        .padding(14)
+                        .background(VisualEffect(material: .hudWindow))
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)),
+                       state: state, name: "clash-resolve", to: dir,
+                       size: CGSize(width: 340, height: ClashResolutionPane.height(others: others.count)), wallpaper: true, pad: 28)
+            }
         }
 
         // Invite review card.
