@@ -150,6 +150,7 @@ private struct PhoneDetail: View {
             Section {
                 LabeledContent("Status", value: Self.status(of: phone, hub: hub))
                 if let connected = hub.phones.first(where: { $0.id == phone.id }) {
+                    LabeledContent("Connection", value: connected.transport.label)
                     LabeledContent("On display", value: connected.displaying ? "Yes, the Mac is quiet" : "No")
                 }
                 LabeledContent("Key", value: phone.keyID == nil ? "Shared (older pairing)" : "Its own")

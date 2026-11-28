@@ -8,6 +8,26 @@ public enum CompanionTransportKind: String, Codable, Sendable {
     /// An L2CAP channel over Bluetooth LE, encrypted with `BluetoothSession`. The last resort, when
     /// the network can't reach the Mac (`TransportPlanner`).
     case bluetooth
+
+    /// What a phone's connection is shown as in the Mac's iPhone settings. "Network" covers Wi-Fi,
+    /// Ethernet and peer-to-peer Wi-Fi alike: the channel doesn't tell them apart.
+    public var label: String {
+        switch self {
+        case .network: "Network"
+        case .bluetooth: "Bluetooth"
+        }
+    }
+
+    /// The transport a phone with these authenticated channels is using: the network when it has
+    /// a network channel, as the phone itself prefers it, else Bluetooth; nil with no channels.
+    public static func active<S: Sequence>(among kinds: S) -> CompanionTransportKind? where S.Element == CompanionTransportKind {
+        var best: CompanionTransportKind?
+        for kind in kinds {
+            if kind == .network { return .network }
+            best = kind
+        }
+        return best
+    }
 }
 
 /// Bluetooth LE details both sides agree on (see docs/plans/bluetooth-fallback.md).
