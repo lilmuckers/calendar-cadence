@@ -124,6 +124,8 @@ struct Preferences: Codable, Equatable {
     var inviteHorizon: InviteHorizon = .twoDays
     /// Ask about unanswered invites once a day, at the morning summary time.
     var inviteReviewDaily = true
+    /// Once a day, at the start of working hours, list today's meetings with a pre-read or prep.
+    var prepReviewDaily = true
     var newInviteAlert: InviteAlertStyle = .card
     /// Where clash and invite prompts show while the iPhone is on its desk display.
     var promptPlace: PromptPlace = .both
@@ -289,6 +291,7 @@ extension Preferences {
         }
         inviteHorizon = (try? c.decodeIfPresent(InviteHorizon.self, forKey: .inviteHorizon)) ?? d.inviteHorizon
         inviteReviewDaily = try c.decodeIfPresent(Bool.self, forKey: .inviteReviewDaily) ?? d.inviteReviewDaily
+        prepReviewDaily = (try? c.decodeIfPresent(Bool.self, forKey: .prepReviewDaily)) ?? d.prepReviewDaily
         newInviteAlert = (try? c.decodeIfPresent(InviteAlertStyle.self, forKey: .newInviteAlert)) ?? d.newInviteAlert
         promptPlace = (try? c.decodeIfPresent(PromptPlace.self, forKey: .promptPlace)) ?? d.promptPlace
         colorPromptCalendarIDs = try c.decodeIfPresent(Set<String>.self, forKey: .colorPromptCalendarIDs) ?? d.colorPromptCalendarIDs

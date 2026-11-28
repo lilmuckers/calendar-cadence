@@ -435,6 +435,12 @@ private struct AlertsTab: View {
                     Text("Ask me to RSVP each morning")
                     Text("At the same time, if anything is waiting for a reply.")
                 }
+                Toggle(isOn: $state.prefs.prepReviewDaily) {
+                    Text("Show what needs prep today")
+                    Text(state.prefs.workSchedule.enabled
+                         ? "When your working day starts, if a meeting has a pre-read or prep attached."
+                         : "At the same time, if a meeting has a pre-read or prep attached.")
+                }
             } header: {
                 Text("Each morning")
             }

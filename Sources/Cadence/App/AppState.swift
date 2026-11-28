@@ -80,6 +80,8 @@ final class AppState {
     @ObservationIgnored var onShowNotes: ((Meeting) -> Void)?
     /// Open the attachments window on a meeting (right-click → View Attachments).
     @ObservationIgnored var onShowAttachments: ((Meeting?) -> Void)?
+    /// The day's prep card (once a day, or from the menu).
+    @ObservationIgnored var onDailyPrep: (([DailyPrep.Item]) -> Void)?
     /// Timeline events and reminders already sent, by key → when (pruned after two days).
     @ObservationIgnored private var sentEvents: [String: Date] = [:]
     @ObservationIgnored private var announcedClashes: Set<String>?
@@ -627,6 +629,20 @@ final class AppState {
         onInvites?(invites, .daily)
     }
 
+    /// Today's meetings with a pre-read or prep (the daily prep card, and the menu).
+    var todaysPrep: [DailyPrep.Item] { DailyPrep.items(meetings, now: now, prep: { self.prep(for: $0) }) }
+
+    /// Once a day, when working hours start (or when Cadence first opens after that): what needs prep today.
+    private func checkDailyPrep() {
+        guard prefs.prepReviewDaily else { return }
+        let due = DailyPrep.dueTime(on: now, schedule: prefs.workSchedule, fallbackMinutes: prefs.summaryTime)
+        let key = "Cadence.lastPrepReview"
+        let items = todaysPrep
+        guard DailyPrep.shouldShow(now: now, due: due, lastShown: UserDefaults.standard.string(forKey: key), items: items) else { return }
+        UserDefaults.standard.set(DailyPrep.dayKey(now), forKey: key)
+        onDailyPrep?(items)
+    }
+
     /// Records when each live clash ends, drops choices and prompts for clashes that are over, and saves.
     private func saveClashMemory(now: Date = Date()) {
         for clash in clashes {
@@ -951,7 +967,7 @@ final class AppState {
             lastPeriodicCheck = t
             checkReminders()
             checkTimelineEvents()
-            if !menuOpen { checkDailyReview() }
+            if !menuOpen { checkDailyReview(); checkDailyPrep() }
         }
     }
 
