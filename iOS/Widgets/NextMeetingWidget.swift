@@ -74,7 +74,7 @@ struct NextMeetingProvider: TimelineProvider {
 
 // MARK: - Views
 
-private let doneText = "No more meetings today!"
+let doneText = "No more meetings today!"
 
 struct NextMeetingView: View {
     let entry: NextMeetingEntry
@@ -389,13 +389,13 @@ private struct LiveMeetingView: View {
     }
 }
 
-private struct DoneText: View {
+struct DoneText: View {
     let unknown: Bool
     var body: some View { Text(unknown ? "Open Cadence to see meetings" : doneText) }
 }
 
 /// Counts down to `target` with the system timer; "Now" once it's reached.
-private struct CountdownText: View {
+struct CountdownText: View {
     let target: Date
     var showsHours = true
 
@@ -410,12 +410,12 @@ private struct CountdownText: View {
 
 // MARK: - Colour
 
-private extension WidgetMeeting {
+extension WidgetMeeting {
     var tint: Color { Color(red: red, green: green, blue: blue) }
 }
 
 /// The icon's colour on the dark widget: the next meeting's calendar, lifted when too dark to see.
-private func iconTint(_ m: WidgetMeeting?) -> Color {
+func iconTint(_ m: WidgetMeeting?) -> Color {
     guard let m else { return .white }
     var (r, g, b) = (m.red, m.green, m.blue)
     let luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b

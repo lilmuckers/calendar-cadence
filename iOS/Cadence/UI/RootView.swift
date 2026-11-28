@@ -31,6 +31,7 @@ struct RootView: View {
         .animation(Theme.spring, value: state.alerting?.id)
         .sheet(isPresented: $showSettings) { SettingsScreen() }
         .sheet(isPresented: $showPairing) { PairingScreen() }
+        .modifier(OpenedMeetingModifier())
         .fullScreenCover(isPresented: welcomeShown) {
             WelcomeView()
                 // A pairing link opened during the welcome still asks first.

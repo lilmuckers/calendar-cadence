@@ -1109,21 +1109,33 @@ final class PhoneState {
             .map { m -> WidgetMeeting in
                 let c = m.displayColor
                 return WidgetMeeting(id: m.id, title: m.title, start: m.start, end: m.end,
-                                     red: c.red, green: c.green, blue: c.blue, hasLink: m.joinLink != nil)
+                                     red: c.red, green: c.green, blue: c.blue, hasLink: m.joinLink != nil,
+                                     attachments: widgetAttachments(m))
             }
         let tomorrowFromHour = prefs.widgetShowsTomorrow ? prefs.widgetTomorrowHour : nil
         let segments = schedule.enabled ? daySegments(from: from) : nil
-        guard upcoming != lastWidgetMeetings || tomorrowFromHour != lastWidgetTomorrowHour || segments != lastWidgetSegments else { return }
-        lastWidgetMeetings = upcoming
-        lastWidgetTomorrowHour = tomorrowFromHour
-        lastWidgetSegments = segments
-        WidgetSchedule(meetings: upcoming, generatedAt: Date(), tomorrowFromHour: tomorrowFromHour, segments: segments).save()
+        // A week of working hours, for widgets set to show only on working days or during work.
+        let workHours = (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: from).flatMap { schedule.hours(on: $0, calendar: cal) } }
+        var payload = WidgetSchedule(meetings: upcoming, generatedAt: .distantPast, tomorrowFromHour: tomorrowFromHour,
+                                     segments: segments, workHours: workHours)
+        guard payload != lastWidgetPayload else { return }
+        lastWidgetPayload = payload
+        payload.generatedAt = Date()
+        payload.save()
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    @ObservationIgnored private var lastWidgetMeetings: [WidgetMeeting]?
-    @ObservationIgnored private var lastWidgetTomorrowHour: Int??
-    @ObservationIgnored private var lastWidgetSegments: [WidgetSegment]??
+    /// What the widgets list under a meeting: its enrichments, then "Your notes" when there are some.
+    private func widgetAttachments(_ m: Meeting) -> [WidgetAttachment] {
+        var out = enrichments(for: m).map {
+            WidgetAttachment(title: $0.title, symbol: EnrichmentKind(rawValue: $0.kind)?.symbol ?? "paperclip")
+        }
+        if hasNotes(m) { out.append(WidgetAttachment(title: "Your notes", symbol: "note.text")) }
+        return out
+    }
+
+    /// What the widgets were last given (with `generatedAt` left out), to skip reloads that change nothing.
+    @ObservationIgnored private var lastWidgetPayload: WidgetSchedule?
 
     /// Live Activity (Lock Screen, StandBy, Dynamic Island): a countdown once the next meeting is within
     /// `liveActivityLeadMinutes`. iOS only lets an app start one while it's open, so when leaving
@@ -1278,6 +1290,8 @@ final class PhoneState {
 
     /// A pairing link opened from outside the app, waiting for the user to confirm it.
     var pendingInvite: PairingInvite?
+    /// A meeting a widget asked to open, shown with what's attached to it (see RootView).
+    var openedMeetingID: String?
 
     func confirmPendingPairing() {
         guard let invite = pendingInvite else { return }
@@ -1290,7 +1304,8 @@ final class PhoneState {
 
     // MARK: - URLs
 
-    /// cadence-pair://… (scanned QR or pasted link) and cadence-companion://join?id=… (Live Activity).
+    /// cadence-pair://… (scanned QR or pasted link), cadence-companion://join?id=… (Live Activity) and
+    /// cadence-companion://meeting?id=… (a widget: the meeting with what's attached to it).
     @discardableResult
     func open(_ url: URL) -> Bool {
         if spotify.handle(url) { return true }
@@ -1303,6 +1318,12 @@ final class PhoneState {
         if url.scheme == "cadence-companion", url.host == "join",
            let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value {
             join(id: id)
+            return true
+        }
+        if url.scheme == "cadence-companion", url.host == "meeting",
+           let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value {
+            // Shown once the meeting's known: the app may still be loading the agenda after a cold start.
+            openedMeetingID = id
             return true
         }
         return false
