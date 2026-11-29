@@ -254,6 +254,7 @@ struct EnrichmentDrawerView: View {
         }
         .padding(16)
         .foregroundStyle(.white)
+        .opensLinks(for: m, state: state)
         .background(VisualEffect().clipShape(shape))
         .background(shape.fill(LinearGradient(colors: [m.tint.opacity(0.25), .clear], startPoint: .top, endPoint: .center)))
         .overlay(shape.strokeBorder(.white.opacity(0.12)))

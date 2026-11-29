@@ -57,12 +57,11 @@ struct MarkdownView: View {
         let body: CGFloat = compact ? 12 : 14
         switch block {
         case .heading(let level, let text):
-            MarkdownView.text(text)
-                .font(.system(size: [0, 20, 17, 15][level] - (compact ? 3 : 0), weight: level == 3 ? .semibold : .bold, design: .rounded))
+            InlineMarkdown(text: text, size: [0, 20, 17, 15][level] - (compact ? 3 : 0), weight: level == 3 ? .semibold : .bold,
+                           rounded: true, opacity: 1)
                 .padding(.top, compact ? 2 : 4)
         case .paragraph(let text):
-            MarkdownView.text(text).font(.system(size: body)).foregroundStyle(.white.opacity(0.9))
-                .fixedSize(horizontal: false, vertical: true)
+            InlineMarkdown(text: text, size: body)
         case .list(let items):
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
@@ -78,8 +77,7 @@ struct MarkdownView: View {
                         }
                         .foregroundStyle(.white.opacity(0.5))
                         .frame(minWidth: 12, alignment: .trailing)
-                        MarkdownView.text(item.text).fixedSize(horizontal: false, vertical: true)
-                            .strikethrough(item.task == true, color: .white.opacity(0.4))
+                        InlineMarkdown(text: item.text, size: body, opacity: 1, strikethrough: item.task == true)
                     }
                     .font(.system(size: body))
                     .padding(.leading, CGFloat(item.depth) * 16)
@@ -88,8 +86,7 @@ struct MarkdownView: View {
         case .quote(let text):
             HStack(spacing: 8) {
                 Capsule().fill(.tint).frame(width: 3)
-                MarkdownView.text(text).font(.system(size: body).italic()).foregroundStyle(.white.opacity(0.75))
-                    .fixedSize(horizontal: false, vertical: true)
+                InlineMarkdown(text: text, size: body, italic: true, opacity: 0.75)
             }
         case .code(_, let text):
             ScrollView(.horizontal, showsIndicators: false) {
