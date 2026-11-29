@@ -1,5 +1,35 @@
 [
  {
+  "tag": "v0.9.0",
+  "name": "Cadence 0.9.0",
+  "url": "https://github.com/lilmuckers/calendar-cadence/releases/tag/v0.9.0",
+  "date": "2026-11-29T21:21:24Z",
+  "pre": false,
+  "body": "## Cadence 0.9.0\n\n_Released 2026-11-29 · minor release_\n\n> [!NOTE]\n> Signed with a Developer ID and notarized by Apple.\n\n## What's Changed\n\n### 🖥️ Mac app\n#### ✨ New features\n* Ask whether a meeting's over when the call ends early, and carry on the music by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/145\n#### 🐛 Fixes and improvements\n* Make links in notes clickable-looking, and open them for the meeting's account by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/140\n* Make the Attachments window a normal window that can go full screen by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/143\n* Fix rendered notes wrapping narrow and overlapping by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/144\n\n### 📱 iPhone app\n#### ✨ New features\n* Ask whether a meeting's over when the call ends early, and carry on the music by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/145\n#### 🐛 Fixes and improvements\n* Tap a meeting on iPhone to see its attachments and notes by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/141\n\n### 📝 Docs\n#### ✨ New features\n* Ask whether a meeting's over when the call ends early, and carry on the music by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/145\n\n**Full Changelog**: https://github.com/lilmuckers/calendar-cadence/compare/v0.8.0...v0.9.0\n\n## 📥 Install\n\n1. Download **Cadence-0.9.0.dmg** below.\n2. Open it and drag **Cadence** into **Applications**.\n3. Launch Cadence from Applications and allow calendar access when asked.\n\nRequires macOS 14 or later on Apple Silicon.\n\n<details>\n<summary>Downloads and checksums</summary>\n\n| File | What it is |\n|---|---|\n| `Cadence-0.9.0.dmg` | Disk image, drag to Applications |\n| `Cadence-0.9.0.zip` | The same app, zipped (for scripted installs) |\n| `SHA256SUMS.txt` | Checksums for both |\n\n```text\n5a59fa805e369d42ae29b5f8f839c5684bf28a2b5bfbc060f85f13f4f20b839b  Cadence-0.9.0.dmg\n796899c5d79ec5493ea1458d80d2c95a01b108b8568e50cf4af49108611268fe  Cadence-0.9.0.zip\n```\n\nCheck a download with `shasum -a 256 -c SHA256SUMS.txt`.\n</details>\n",
+  "assets": [
+   {
+    "name": "Cadence-0.9.0.dmg",
+    "size": 7244925,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v0.9.0/Cadence-0.9.0.dmg"
+   },
+   {
+    "name": "Cadence-0.9.0.zip",
+    "size": 5147490,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v0.9.0/Cadence-0.9.0.zip"
+   },
+   {
+    "name": "Cadence.dmg",
+    "size": 7244925,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v0.9.0/Cadence.dmg"
+   },
+   {
+    "name": "SHA256SUMS.txt",
+    "size": 168,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v0.9.0/SHA256SUMS.txt"
+   }
+  ]
+ },
+ {
   "tag": "v0.8.0",
   "name": "Cadence 0.8.0",
   "url": "https://github.com/lilmuckers/calendar-cadence/releases/tag/v0.8.0",
