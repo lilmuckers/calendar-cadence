@@ -50,6 +50,22 @@ public struct MultiMacAgenda: Equatable, Sendable {
 
     public var agendaOnlyIDs: Set<String> { spread { $0.agendaOnlyIDs ?? [] } }
 
+    /// Meetings any Mac ended early → when (the earliest), under every Mac's id for that meeting.
+    public var earlyEnds: [String: Date] {
+        var out: [String: Date] = [:]
+        func note(_ id: String, _ at: Date) { out[id] = min(out[id] ?? at, at) }
+        for agenda in agendas {
+            for (id, at) in agenda.snapshot.earlyEnds ?? [:] {
+                note(id, at)
+                guard agendas.count > 1, let m = agenda.snapshot.meetings.first(where: { $0.id == id }) else { continue }
+                for other in agendas where other.macID != agenda.macID {
+                    for o in other.snapshot.meetings where MeetingDeduplicator.isSameMeeting(o, m) { note(o.id, at) }
+                }
+            }
+        }
+        return out
+    }
+
     private func spread(_ ids: (CompanionSnapshot) -> Set<String>) -> Set<String> {
         var out = Set<String>()
         for agenda in agendas {

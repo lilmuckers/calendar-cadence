@@ -157,6 +157,10 @@ struct Preferences: Codable, Equatable {
     /// 0 = always show the next meeting; otherwise only when one starts within this many minutes.
     var panelWithinMinutes = 0
     var panelShowDuringMeetings = true
+    /// Notice a meeting ending early from the call stopping (the microphone going quiet), and ask.
+    var detectEarlyEnd = true
+    /// How long the "Meeting over?" question waits before ending the meeting itself; 0 = never.
+    var earlyEndTimeoutSeconds = 60
     /// Single occurrences (Meeting.id) and whole series (Meeting.seriesID) kept off the panel.
     var panelHiddenMeetings: Set<String> = []
     var panelHiddenSeries: Set<String> = []
@@ -314,6 +318,8 @@ extension Preferences {
         panelGrow = try c.decodeIfPresent(Bool.self, forKey: .panelGrow) ?? d.panelGrow
         panelWithinMinutes = try c.decodeIfPresent(Int.self, forKey: .panelWithinMinutes) ?? d.panelWithinMinutes
         panelShowDuringMeetings = try c.decodeIfPresent(Bool.self, forKey: .panelShowDuringMeetings) ?? d.panelShowDuringMeetings
+        detectEarlyEnd = try c.decodeIfPresent(Bool.self, forKey: .detectEarlyEnd) ?? d.detectEarlyEnd
+        earlyEndTimeoutSeconds = try c.decodeIfPresent(Int.self, forKey: .earlyEndTimeoutSeconds) ?? d.earlyEndTimeoutSeconds
         panelHiddenMeetings = try c.decodeIfPresent(Set<String>.self, forKey: .panelHiddenMeetings) ?? d.panelHiddenMeetings
         panelHiddenSeries = try c.decodeIfPresent(Set<String>.self, forKey: .panelHiddenSeries) ?? d.panelHiddenSeries
         companionEnabled = try c.decodeIfPresent(Bool.self, forKey: .companionEnabled) ?? d.companionEnabled

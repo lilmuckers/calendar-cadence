@@ -1015,6 +1015,7 @@ final class AppState {
             if let last = lastRemoteRefresh, t.timeIntervalSince(last) > 600 { Task { await refreshRemote() } }
         }
         checkAlert()
+        if !menuOpen { checkEarlyEnd(t) }
         // Every 5 seconds, measured rather than "seconds % 5", which a late or coalesced tick can skip.
         if t.timeIntervalSince(lastPeriodicCheck) >= 4.5 || t < lastPeriodicCheck {
             lastPeriodicCheck = t
@@ -1066,7 +1067,8 @@ final class AppState {
     }
 
     /// Timed meetings happening right now.
-    var current: [Meeting] { activeMeetings.filter { !$0.isAllDay && $0.isInProgress(at: now) } }
+    /// Meetings that ended early (the call stopped) are over, whatever the calendar says.
+    var current: [Meeting] { activeMeetings.filter { !$0.isAllDay && $0.isInProgress(at: now) && earlyEnds[$0.id] == nil } }
 
     /// The next timed meeting that has not started yet.
     var next: Meeting? { activeMeetings.first { !$0.isAllDay && $0.start > now } }
@@ -1226,6 +1228,15 @@ final class AppState {
     /// Meetings joined since launch, for the phone's Live Activity (it drops a joined meeting).
     @ObservationIgnored private var joinedIDs: Set<String> = []
 
+    /// Meetings that ended early (the call stopped and the user said so, or didn't answer) → when.
+    private(set) var earlyEnds: [String: Date] = AppState.loadEarlyEnds()
+    /// The meeting the panel is asking "Meeting over?" about.
+    private(set) var endPrompt: String?
+    @ObservationIgnored private var endTracker = MeetingEndTracker(ended: AppState.loadEarlyEnds())
+    @ObservationIgnored private var lastEndSample = Date.distantPast
+    /// A meeting ended early (music paused for it can carry on).
+    @ObservationIgnored var onMeetingEndedEarly: ((Meeting) -> Void)?
+
     private func markJoined(_ meeting: Meeting) {
         guard !joinedIDs.contains(meeting.id) else { return }
         let cutoff = Calendar.current.startOfDay(for: Date())
@@ -1308,23 +1319,104 @@ final class AppState {
                                  enrichments: enrichments.book.slice(for: mirrored),
                                  workSchedule: prefs.workSchedule,
                                  joinedIDs: joinedIDs.isEmpty ? nil : joinedIDs.filter { id in mirrored.contains { $0.id == id } },
-                                 notes: notes.book.slice(for: mirrored))
+                                 notes: notes.book.slice(for: mirrored),
+                                 earlyEnds: earlyEnds.isEmpty ? nil : earlyEnds.filter { id, _ in mirrored.contains { $0.id == id } })
     }
 
     /// A meeting by id, for actions coming from the phone.
     func meeting(id: String) -> Meeting? { meetings.first { $0.id == id } ?? allMeetings.first { $0.id == id } }
 
+    // MARK: - Early end
+
+    /// Watches the microphone during a meeting: when the call stops, asks whether it's over.
+    private func checkEarlyEnd(_ t: Date) {
+        guard prefs.detectEarlyEnd else {
+            if endPrompt != nil { endPrompt = nil }
+            return
+        }
+        guard t.timeIntervalSince(lastEndSample) >= 2 || t < lastEndSample else { return }
+        lastEndSample = t
+        endTracker.timeout = TimeInterval(max(0, prefs.earlyEndTimeoutSeconds))
+        let live = activeMeetings.filter {
+            !$0.isAllDay && $0.isInProgress(at: t) && $0.participation != .declined && !suppressedByClash.contains($0.id)
+        }
+        let open = live.filter { earlyEnds[$0.id] == nil }
+        // A meeting the timeout ended can come back if its call does (and nothing else is on).
+        let target = MeetingEnd.callMeeting(current: open, joinedIDs: joinedIDs)
+            ?? (open.isEmpty ? MeetingEnd.callMeeting(current: live.filter { endTracker.autoEnded.contains($0.id) }, joinedIDs: joinedIDs) : nil)
+        let mic: Bool? = target == nil ? nil : SystemContext.microphoneApp() != nil
+        for event in endTracker.sample(now: t, micInUse: mic, meetingID: target?.id) { handle(event) }
+    }
+
+    private func handle(_ event: MeetingEndTracker.Event) {
+        switch event {
+        case .ask(let id):
+            NSLog("Cadence: call stopped during \(meeting(id: id)?.title ?? id); asking if it's over")
+            endPrompt = id
+        case .cancelled(let id):
+            if endPrompt == id { endPrompt = nil }
+        case .ended(let id, _):
+            if endPrompt == id { endPrompt = nil }
+            earlyEndsChanged()
+            guard let m = meeting(id: id) else { return }
+            NSLog("Cadence: \(m.title) ended early")
+            for type in ["meeting.ending_soon", "meeting.ended"] { sentEvents["\(type):\(id)"] = now }
+            var data = dto(m)
+            if case .object(var o) = data { o["ended_early"] = .bool(true); data = .object(o) }
+            emit(MCPEvent(type: "meeting.ended", message: "\(m.title) has ended (early)", data: ["meeting": data],
+                          uris: ["cadence://next", "cadence://agenda/today", "cadence://status"]), about: [m])
+            onMeetingEndedEarly?(m)
+        case .resumed(let id):
+            NSLog("Cadence: call back in \(meeting(id: id)?.title ?? id); it's on again")
+            earlyEndsChanged()
+        }
+    }
+
+    private func earlyEndsChanged() {
+        let cutoff = Calendar.current.startOfDay(for: Date())
+        endTracker.prune(keeping: Set(allMeetings.filter { $0.end > cutoff }.map(\.id)))
+        guard endTracker.ended != earlyEnds else { return }
+        earlyEnds = endTracker.ended
+        UserDefaults.standard.set(earlyEnds.mapValues(\.timeIntervalSince1970), forKey: Self.earlyEndsKey)
+        companion.pushSnapshot()
+    }
+
+    /// "End meeting" (the panel's question, or its menu).
+    func endEarly(_ m: Meeting) {
+        handle(endTracker.end(m.id, now: Date()))
+    }
+
+    /// "Still in meeting".
+    func keepGoing(_ m: Meeting) {
+        endTracker.keepOpen(m.id)
+        if endPrompt == m.id { endPrompt = nil }
+    }
+
+    private static let earlyEndsKey = "Cadence.earlyEnds"
+
+    private static func loadEarlyEnds() -> [String: Date] {
+        let raw = UserDefaults.standard.dictionary(forKey: earlyEndsKey) as? [String: Double] ?? [:]
+        let cutoff = Calendar.current.startOfDay(for: Date())
+        return raw.mapValues { Date(timeIntervalSince1970: $0) }.filter { $0.value > cutoff }
+    }
+
     // MARK: - Countdown panel
 
     /// What the floating panel shows, after hidden events and the "only within" window.
+    /// While asking "Meeting over?", that meeting (even if the panel wouldn't otherwise show it).
+    /// Meetings that ended early aren't counted down any more.
     var panelFocus: PanelFocus? {
-        PanelPlanner.focus(meetings: activeMeetings, now: now, isHidden: isHiddenFromPanel,
-                           withinMinutes: prefs.panelWithinMinutes, showDuringMeetings: prefs.panelShowDuringMeetings)
+        if let id = endPrompt, let m = activeMeetings.first(where: { $0.id == id }) { return PanelFocus(meeting: m, live: true) }
+        let shown = earlyEnds.isEmpty ? activeMeetings : activeMeetings.filter { earlyEnds[$0.id] == nil }
+        return PanelPlanner.focus(meetings: shown, now: now, isHidden: isHiddenFromPanel,
+                                  withinMinutes: prefs.panelWithinMinutes, showDuringMeetings: prefs.panelShowDuringMeetings)
     }
 
-    /// The style to draw now (grows as the meeting approaches when enabled).
+    /// The style to draw now (grows as the meeting approaches when enabled; full size to ask
+    /// whether a meeting's over).
     var panelStyle: PanelStyle {
-        PanelPlanner.style(base: prefs.panelStyle, grow: prefs.panelGrow, focus: panelFocus, now: now)
+        if endPrompt != nil { return .standard }
+        return PanelPlanner.style(base: prefs.panelStyle, grow: prefs.panelGrow, focus: panelFocus, now: now)
     }
 
     func isHiddenFromPanel(_ m: Meeting) -> Bool {

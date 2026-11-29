@@ -28,6 +28,11 @@ public struct PanelFocus: Equatable, Sendable {
     /// True while the meeting is in progress (counting down to its end).
     public var live: Bool
 
+    public init(meeting: Meeting, live: Bool) {
+        self.meeting = meeting
+        self.live = live
+    }
+
     public var target: Date { live ? meeting.end : meeting.start }
 }
 

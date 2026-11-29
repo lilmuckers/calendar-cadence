@@ -28,6 +28,8 @@ final class MediaBridge {
     private var phoneStoppedAt: Date?
     /// Presenting or sharing (checked on the poll): the mini-player stays out of the way.
     private var presenting = false
+    /// What a meeting alert paused here, so it can carry on if the meeting ends early.
+    private var paused: (PausedPlayback, app: MediaApp)?
 
     init(state: AppState, hub: CompanionHub) {
         self.state = state
@@ -201,6 +203,7 @@ final class MediaBridge {
     func meetingAlert(_ meeting: Meeting) {
         guard state.prefs.fadeMediaForAlerts, !fading, let status = players.status(), status.isPlaying else { return }
         fading = true
+        paused = (PausedPlayback(meetingID: meeting.id, trackID: status.trackID, at: Date()), status.app)
         Task { @MainActor in
             await players.fadeOutAndPause(status.app)
             fading = false
@@ -213,6 +216,21 @@ final class MediaBridge {
             u.prefersAssistiveTechnologySettings = true
             speech.speak(u)
         }
+    }
+
+    /// The meeting ended early: if its alert paused the music here and nobody's touched it since
+    /// (still paused, same track), carry on playing. Only once.
+    func meetingEnded(_ meeting: Meeting) {
+        guard let (token, app) = paused, token.meetingID == meeting.id else { return }
+        paused = nil
+        // Hours later isn't "carrying on" any more.
+        guard Date().timeIntervalSince(token.at) < 4 * 3600,
+              let status = players.status(), status.app == app,
+              token.shouldResume(endedID: meeting.id, isPlaying: status.isPlaying, trackID: status.trackID) else { return }
+        NSLog("Cadence: \(meeting.title) ended early; resuming \(app.rawValue)")
+        players.send(.play)
+        stoppedAt = nil
+        poll()
     }
 
     /// Settings → Test: the fade and announcement on a demo meeting.
