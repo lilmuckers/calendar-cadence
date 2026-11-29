@@ -44,11 +44,22 @@ final class AttachmentsWindowController: NSObject, NSWindowDelegate {
             window.contentView = NSHostingView(rootView: AttachmentsView(model: model).environment(state))
             window.setFrameAutosaveName("Attachments")
             if !window.setFrameUsingName("Attachments") { window.center() }
+            // A normal document-style window: its own Space in full screen, Mission Control, ⌘-Tab.
+            window.collectionBehavior = [.managed, .participatesInCycle, .fullScreenPrimary]
+            window.tabbingMode = .disallowed
             window.delegate = self
             self.window = window
         }
+        // Cadence lives in the menu bar (no Dock icon), and an app like that can't give a window its
+        // own full-screen Space or put it in ⌘-Tab. While this window is open, behave like a regular app.
+        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Back to living in the menu bar once the window's closed.
+    func windowWillClose(_ notification: Notification) {
+        DispatchQueue.main.async { NSApp.setActivationPolicy(.accessory) }
     }
 }
 
