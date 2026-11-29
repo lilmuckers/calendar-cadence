@@ -133,6 +133,8 @@ struct Preferences: Codable, Equatable {
     var colorPromptCalendarIDs: Set<String> = []
     /// Calendars whose meetings get a notes area in the drawer without switching it on each time.
     var notesCalendarIDs: Set<String> = []
+    /// Local labels (Work, Personal…) and which calendar wears which; shown on meetings in the menu.
+    var calendarLabels = CalendarLabelSettings()
     /// Height of the notes area in the drawer when there are attachments above it (dragged by the user).
     var drawerNotesHeight: Double = 180
     /// Colours Cadence keeps itself (for sources that can't store one): seriesID or meeting id → palette id.
@@ -297,6 +299,7 @@ extension Preferences {
         colorPromptCalendarIDs = try c.decodeIfPresent(Set<String>.self, forKey: .colorPromptCalendarIDs) ?? d.colorPromptCalendarIDs
         drawerNotesHeight = try c.decodeIfPresent(Double.self, forKey: .drawerNotesHeight) ?? d.drawerNotesHeight
         notesCalendarIDs = try c.decodeIfPresent(Set<String>.self, forKey: .notesCalendarIDs) ?? d.notesCalendarIDs
+        calendarLabels = (try? c.decodeIfPresent(CalendarLabelSettings.self, forKey: .calendarLabels)) ?? d.calendarLabels
         localEventColors = try c.decodeIfPresent([String: String].self, forKey: .localEventColors) ?? d.localEventColors
         wrapUpEnabled = try c.decodeIfPresent(Bool.self, forKey: .wrapUpEnabled) ?? d.wrapUpEnabled
         wrapUpMinutes = try c.decodeIfPresent(Int.self, forKey: .wrapUpMinutes) ?? d.wrapUpMinutes

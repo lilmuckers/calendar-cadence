@@ -301,6 +301,7 @@ final class AppState {
         let from = cal.startOfDay(for: Date())
         let to = cal.date(byAdding: .day, value: 2, to: from) ?? from.addingTimeInterval(172_800)
         calendars = providers.flatMap { $0.calendars() }
+        suggestCalendarLabels()
         allMeetings = providers
             .flatMap { $0.meetings(from: from, to: to) }
             .sorted { ($0.start, $0.end, $0.title) < ($1.start, $1.end, $1.title) }
@@ -443,6 +444,25 @@ final class AppState {
     }
 
     func isAgendaOnly(_ m: Meeting) -> Bool { agendaOnlyIDs.contains(m.id) }
+
+    // MARK: - Calendar labels
+
+    func calendarLabel(for m: Meeting) -> CalendarLabel? { prefs.calendarLabels.label(forCalendar: m.calendar.id) }
+
+    func setCalendar(_ id: String, label labelID: String?) { prefs.calendarLabels.assign(labelID, toCalendar: id) }
+
+    /// Labels only earn their space when the menu mixes kinds of meeting: a Work-only day stays clean.
+    var menuShowsCalendarLabels: Bool {
+        var shown = todayMeetings
+        if showsTomorrow { shown += tomorrowMeetings }
+        return Set(shown.map { calendarLabel(for: $0)?.id ?? "" }).count > 1
+    }
+
+    /// Gives calendars seen for the first time a suggested label (Work for a company account…).
+    private func suggestCalendarLabels() {
+        var labels = prefs.calendarLabels
+        if labels.suggest(for: calendars) { prefs.calendarLabels = labels }
+    }
 
     func isCalendarAgendaOnly(_ id: String) -> Bool { prefs.filters.agendaOnlyCalendarIDs.contains(id) }
 
@@ -763,6 +783,7 @@ final class AppState {
         setNow(now, publish: true)
         clock.now = now
         self.calendars = calendars
+        suggestCalendarLabels()
         access = .granted
         allMeetings = demo.sorted { $0.start < $1.start }
         applyVisible()
