@@ -68,6 +68,8 @@ private struct AgendaScreen: View {
     @Environment(PhoneState.self) private var state
     @Binding var showSettings: Bool
     @Binding var showPairing: Bool
+    /// The meeting whose attachments and notes are showing, after tapping its row.
+    @State private var opened: Meeting?
 
     var body: some View {
         NavigationStack {
@@ -143,12 +145,13 @@ private struct AgendaScreen: View {
                         }
                     }
                 }
-                ForEach(state.todayMeetings) { MeetingRow(meeting: $0) }
+                ForEach(state.todayMeetings) { m in MeetingRow(meeting: m) { opened = m } }
             } header: {
                 Text(state.usingMac || state.usingMacCopy ? "Today · from \(agendaSource)" : "Today")
             }
         }
         .animation(Theme.spring, value: state.todayMeetings.map(\.id))
+        .sheet(item: $opened) { MeetingSheet(meeting: $0) }
         .refreshable {
             CadenceTips.refresh.invalidate(reason: .actionPerformed)
             await state.refreshRemote()

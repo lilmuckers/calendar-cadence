@@ -2,7 +2,7 @@ import CadenceCore
 import SwiftUI
 
 /// One meeting with everything attached to it: what an assistant added (ticking needs the Mac) and
-/// the user's own notes. Opened from the Agenda and Meeting Prep widgets.
+/// the user's own notes. Opened from an agenda row and from the Agenda and Meeting Prep widgets.
 struct MeetingSheet: View {
     @Environment(PhoneState.self) private var state
     @Environment(\.dismiss) private var dismiss
