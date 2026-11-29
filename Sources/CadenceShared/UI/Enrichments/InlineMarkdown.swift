@@ -15,6 +15,9 @@ struct InlineMarkdown: View {
     var italic = false
     var opacity: Double = 0.9
     var strikethrough = false
+    /// Off inside something clickable (a checklist row): only the links take clicks, so a click
+    /// anywhere else reaches the row, and the text can't be selected.
+    var selectable = true
 
     var body: some View {
         #if os(macOS)
@@ -49,8 +52,26 @@ private struct LinkTextView: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
+    /// With `linksOnly`, takes clicks only over a link and lets the rest through to what's underneath.
+    final class TextView: NSTextView {
+        var linksOnly = false
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            guard linksOnly else { return super.hitTest(point) }
+            guard let layout = layoutManager, let container = textContainer, let storage = textStorage,
+                  storage.length > 0 else { return nil }
+            let local = convert(point, from: superview)
+            var fraction: CGFloat = 0
+            let glyph = layout.glyphIndex(for: local, in: container, fractionOfDistanceThroughGlyph: &fraction)
+            guard layout.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container).contains(local) else { return nil }
+            let index = layout.characterIndexForGlyph(at: glyph)
+            return storage.attribute(.link, at: index, effectiveRange: nil) == nil ? nil : super.hitTest(point)
+        }
+    }
+
     func makeNSView(context: Context) -> NSTextView {
-        let tv = NSTextView(usingTextLayoutManager: false)
+        let tv = TextView(usingTextLayoutManager: false)
+        tv.linksOnly = !style.selectable
         tv.isEditable = false
         tv.isSelectable = true
         tv.drawsBackground = false
@@ -135,11 +156,13 @@ private struct LinkTextView: NSViewRepresentable {
             }
             if let url = run.link {
                 let kind = LinkKind(url)
-                let color: NSColor = switch kind {
+                let full: NSColor = switch kind {
                 case .person: personColor
                 case .file: fileColor
                 case .web: .controlAccentColor
                 }
+                // Dimmed text (a ticked item) dims its links too.
+                let color = style.opacity < 0.8 ? full.withAlphaComponent(style.opacity + 0.1) : full
                 attrs[.link] = url
                 attrs[.foregroundColor] = color
                 if kind == .web { attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue }

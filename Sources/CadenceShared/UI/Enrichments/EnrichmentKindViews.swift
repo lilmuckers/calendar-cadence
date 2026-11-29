@@ -160,7 +160,7 @@ struct PreReadView: View {
                     ForEach(Array(preRead.focus.enumerated()), id: \.offset) { _, point in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Image(systemName: "scope").font(.system(size: 11, weight: .bold)).foregroundStyle(.tint)
-                            MarkdownView.text(point).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                            InlineMarkdown(text: point, size: 14, opacity: 1)
                         }
                     }
                 }
@@ -201,11 +201,9 @@ struct ChecklistView: View {
                                 .font(.system(size: 17))
                                 .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.white.opacity(0.4)))
                                 .contentTransition(.symbolEffect(.replace))
-                            MarkdownView.text(item.text)
-                                .font(.system(size: 14))
-                                .strikethrough(on, color: .white.opacity(0.4))
-                                .foregroundStyle(.white.opacity(on ? 0.5 : 0.95))
-                                .multilineTextAlignment(.leading)
+                            // Clicks off a link fall through to the row, which ticks it.
+                            InlineMarkdown(text: item.text, size: 14, opacity: on ? 0.5 : 0.95, strikethrough: on,
+                                           selectable: false)
                             Spacer(minLength: 0)
                         }
                         .padding(.vertical, 6).padding(.horizontal, 8)
@@ -571,7 +569,7 @@ struct LogView: View {
             Image(systemName: e.type == .decision ? "checkmark.seal.fill" : (e.type == .action ? "arrow.right.circle.fill" : "text.bubble.fill"))
                 .foregroundStyle(.tint)
             VStack(alignment: .leading, spacing: 2) {
-                MarkdownView.text(e.text).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                InlineMarkdown(text: e.text, size: 14, opacity: 1)
                 let meta = [e.owner, e.due.map { "due \($0)" }, e.by == .assistant ? "from assistant" : e.at?.formatted(date: .omitted, time: .shortened)]
                     .compactMap { $0 }.joined(separator: " · ")
                 if !meta.isEmpty { Text(meta).font(.system(size: 11)).foregroundStyle(.white.opacity(0.45)) }
