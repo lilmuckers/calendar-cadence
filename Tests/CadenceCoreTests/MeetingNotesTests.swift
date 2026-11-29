@@ -90,6 +90,25 @@ struct MeetingNotesTests {
         #expect(kind("https://notdropbox.com/x") == .web)
     }
 
+    @Test func mailLinksGoToTheAccountsWebmail() {
+        #expect(MailLink.webmail(for: .google) == .gmail)
+        #expect(MailLink.webmail(for: .googleViaMac) == .gmail)
+        #expect(MailLink.webmail(for: .microsoft) == .outlook)
+        #expect(MailLink.webmail(for: .iCloud) == nil)
+        let mailto = URL(string: "mailto:priya@example.com?subject=Design%20review&cc=sam@example.com")!
+        let gmail = MailLink.composeURL(mailto, webmail: .gmail, account: "me@work.example")!
+        let g = URLComponents(url: gmail, resolvingAgainstBaseURL: false)!
+        #expect(g.host == "mail.google.com")
+        let gq = Dictionary(uniqueKeysWithValues: (g.queryItems ?? []).map { ($0.name, $0.value ?? "") })
+        #expect(gq == ["authuser": "me@work.example", "view": "cm", "fs": "1", "to": "priya@example.com",
+                       "cc": "sam@example.com", "su": "Design review"])
+        let outlook = MailLink.composeURL(URL(string: "mailto:sam@example.com")!, webmail: .outlook)!
+        #expect(outlook.absoluteString == "https://outlook.office.com/mail/deeplink/compose?to=sam@example.com")
+        #expect(MailLink.composeURL(URL(string: "https://example.com")!, webmail: .gmail) == nil)
+        #expect(MailLink.accountEmail("Work (me@work.example)") == "me@work.example")
+        #expect(MailLink.accountEmail("Google") == nil)
+    }
+
     @Test func appendAddsALineAndSwitchesNotesOn() throws {
         var book = NotesBook()
         let m = meeting()

@@ -72,3 +72,32 @@ extension AppState {
         companion.pushSnapshot()
     }
 }
+
+// MARK: - Links in notes and attachments
+
+extension AppState {
+    /// Opens a link from a meeting's notes or attachments the way Join would: in the browser profile
+    /// chosen for the meeting (or its calendar or account). Email links go to the account's webmail
+    /// (Gmail for Google, Outlook on the web for Microsoft 365) in that profile, else to the Mail app.
+    /// Anything else (files, app links) opens in whatever handles it.
+    func openLink(_ url: URL, for meeting: Meeting) {
+        browsers.refresh()
+        let profile = profileChoice(for: meeting)?.profile
+        let scheme = url.scheme?.lowercased() ?? ""
+        var target = url
+        if scheme == "mailto" {
+            let account = profile?.email ?? MailLink.accountEmail(meeting.calendar.sourceTitle)
+                ?? MailLink.accountEmail(meeting.calendar.title)
+            guard let webmail = MailLink.webmail(for: meeting.calendar.kind),
+                  let compose = MailLink.composeURL(url, webmail: webmail, account: account) else {
+                BrowserLauncher.open(url)
+                return
+            }
+            target = compose
+        } else if scheme != "http" && scheme != "https" {
+            BrowserLauncher.open(url)
+            return
+        }
+        if let profile { BrowserLauncher.open(target, in: profile) } else { BrowserLauncher.open(target) }
+    }
+}
