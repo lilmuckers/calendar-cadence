@@ -78,6 +78,7 @@ private struct LinkTextView: NSViewRepresentable {
         tv.textContainerInset = .zero
         tv.textContainer?.lineFragmentPadding = 0
         tv.textContainer?.widthTracksTextView = true
+        tv.textContainer?.size = NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
         tv.isVerticallyResizable = false
         tv.isHorizontallyResizable = false
         // Colours come from each link's own attributes; the cursor is what says "clickable".
@@ -93,13 +94,19 @@ private struct LinkTextView: NSViewRepresentable {
         if tv.textStorage?.isEqual(to: attributed) != true { tv.textStorage?.setAttributedString(attributed) }
     }
 
+    /// Measured on a separate layout, never the visible view's: SwiftUI asks for several widths while
+    /// laying out, and resizing the visible text container for each left it wrapped at a probe's width.
     func sizeThatFits(_ proposal: ProposedViewSize, nsView tv: NSTextView, context: Context) -> CGSize? {
-        let width = proposal.width.map { $0.isFinite ? $0 : 10_000 } ?? 10_000
-        guard let container = tv.textContainer, let layout = tv.layoutManager else { return nil }
-        container.containerSize = NSSize(width: width, height: .greatestFiniteMagnitude)
+        let width = proposal.width.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+        let storage = NSTextStorage(attributedString: Self.attributed(text, style))
+        let layout = NSLayoutManager()
+        let container = NSTextContainer(size: NSSize(width: width ?? .greatestFiniteMagnitude, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
         layout.ensureLayout(for: container)
         let used = layout.usedRect(for: container)
-        return CGSize(width: proposal.width == nil ? ceil(used.width) : width, height: ceil(used.height))
+        return CGSize(width: width ?? ceil(used.width), height: ceil(used.height))
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
