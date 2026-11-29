@@ -115,6 +115,7 @@ struct EventRow: View {
                 }
             }
             Button("Show in Calendar") { state.openInCalendar(meeting) }
+            CalendarLabelMenu(meeting: meeting)
             if state.hasAttachmentsOrNotes(meeting) {
                 Button("View Attachments…") { state.onShowAttachments?(meeting) }
             }
@@ -140,7 +141,8 @@ struct EventRow: View {
         return min(1, max(0, state.now.timeIntervalSince(meeting.start) / meeting.duration))
     }
 
-    /// Second line: indicators that need action (clash, RSVP) in colour, then quiet grey ones,
+    /// Second line: the calendar's label (when the menu mixes kinds of meeting), indicators that
+    /// need action (clash, RSVP) in colour, then quiet grey ones,
     /// then location and attendee count. Counts and details live in the tooltips and the expanded row.
     private var metadata: some View {
         let isClash = state.clashes.contains(where: { $0.meetings.contains { $0.id == meeting.id } })
@@ -153,8 +155,16 @@ struct EventRow: View {
         let actionable = isClash || needsReply
         let quiet = prep != nil || !attached.isEmpty || hasNotes || agendaOnly || hidden
         let details = meeting.physicalLocation != nil || meeting.attendeeCount > 1
+        let label = state.menuShowsCalendarLabels ? state.calendarLabel(for: meeting) : nil
 
         return HStack(spacing: 6) {
+            if let label {
+                Text(label.name)
+                    .fontWeight(.medium)
+                    .foregroundStyle(Color(label.color))
+                    .help("\(meeting.calendar.title) · right-click to change the label")
+                if actionable || quiet || details { dot }
+            }
             if actionable {
                 HStack(spacing: 5) {
                     if isClash {
@@ -212,7 +222,7 @@ struct EventRow: View {
                     Label("\(meeting.attendeeCount)", systemImage: "person.2.fill").labelStyle(.titleAndIcon)
                 }
             }
-            if !actionable && !quiet && !details {
+            if label == nil && !actionable && !quiet && !details {
                 // Keep every row two lines tall; the calendar name is the quiet fallback.
                 Text(meeting.calendar.title)
             }

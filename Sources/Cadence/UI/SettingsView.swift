@@ -84,7 +84,9 @@ struct CalendarsTab: View {
             } header: {
                 Text("Colours")
             }
+            CalendarLabelsSection()
             Section {
+                legendRow("tag", "Label: a short name like Work or Personal, shown on this calendar's meetings in the menu")
                 legendRow("paintpalette", "Ask for a colour when you reply to an invite on this calendar")
                 legendRow("note.text", "Take notes in the drawer for meetings on this calendar")
                 legendRow("bell.slash", "Agenda only: events still show, but never alert, remind, clash or count as your current or next meeting")
@@ -110,6 +112,7 @@ struct CalendarsTab: View {
                                 Circle().fill(Color(cal.color)).frame(width: 10, height: 10)
                                 Text(cal.title)
                                 Spacer()
+                                CalendarLabelPicker(calendarID: cal.id)
                                 let asks = state.prefs.colorPromptCalendarIDs.contains(cal.id)
                                 Button {
                                     if asks { state.prefs.colorPromptCalendarIDs.remove(cal.id) } else { state.prefs.colorPromptCalendarIDs.insert(cal.id) }
