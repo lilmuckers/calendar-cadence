@@ -105,11 +105,14 @@ public struct CompanionSnapshot: Codable, Equatable, Sendable {
     public var joinedIDs: Set<String>?
     /// The user's meeting notes for these meetings. Nil from older Macs.
     public var notes: NotesBook?
+    /// Meetings that ended early on the Mac (the call stopped) → when, so the phone ends them too.
+    /// Nil from older Macs.
+    public var earlyEnds: [String: Date]?
 
     public init(macName: String, generatedAt: Date, meetings: [Meeting], suppressedIDs: Set<String> = [],
                 agendaOnlyIDs: Set<String>? = nil, takeoverEnabled: Bool = true, takeoverLeadSeconds: Double = 30, takeoverAutoDismissMinutes: Int? = nil,
                 enrichments: EnrichmentBook? = nil, workSchedule: WorkSchedule? = nil, joinedIDs: Set<String>? = nil,
-                notes: NotesBook? = nil) {
+                notes: NotesBook? = nil, earlyEnds: [String: Date]? = nil) {
         self.macName = macName
         self.generatedAt = generatedAt
         self.meetings = meetings
@@ -122,6 +125,7 @@ public struct CompanionSnapshot: Codable, Equatable, Sendable {
         self.workSchedule = workSchedule
         self.joinedIDs = joinedIDs
         self.notes = notes
+        self.earlyEnds = earlyEnds
     }
 }
 

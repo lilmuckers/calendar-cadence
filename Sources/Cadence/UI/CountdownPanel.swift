@@ -72,7 +72,7 @@ final class CountdownPanelController: NSObject, NSWindowDelegate {
         // With an "only within N minutes" window, an empty panel is pointless, so hide it.
         let idleVisible = !state.prefs.panelHidesWhenIdle && state.prefs.panelWithinMinutes == 0
         let visible = state.prefs.showPanel && (focus != nil && state.canShowAgenda || idleVisible)
-            && CompanionRouting.macShowsPanel(phoneDisplaying: state.companion.phoneDisplaying)
+            && (CompanionRouting.macShowsPanel(phoneDisplaying: state.companion.phoneDisplaying) || state.endPrompt != nil)
         resize(to: state.panelStyle, animated: panel.isVisible)
         if visible && !panel.isVisible {
             panel.alphaValue = 0
@@ -182,7 +182,9 @@ struct CountdownPanelView: View {
         ZStack {
             VisualEffect(material: .hudWindow)
             Group {
-                if let focus {
+                if let focus, state.endPrompt == focus.meeting.id {
+                    EndPrompt(meeting: focus.meeting)
+                } else if let focus {
                     switch style {
                     case .standard: standard(focus)
                     case .compact: compact(focus)
@@ -232,6 +234,9 @@ struct CountdownPanelView: View {
                 Button("View Attachments…") { state.onShowAttachments?(m) }
             }
             NotesMenu(meeting: m)
+            if focus?.live == true {
+                Button("Meeting's Over") { state.endEarly(m) }
+            }
             Divider()
             RunningLateMenu(meeting: m)
             ClashAlertsMenu(meeting: m)
@@ -395,6 +400,59 @@ struct CountdownPanelView: View {
         }
         let window: TimeInterval = 3600
         return CGFloat(min(1, max(0.02, 1 - m.start.timeIntervalSince(state.clock.now) / window)))
+    }
+}
+
+/// "Meeting over?": the call stopped during a meeting. Unanswered, it ends by itself after the
+/// timeout (unless the call comes back first, which closes it).
+private struct EndPrompt: View {
+    @Environment(AppState.self) private var state
+    let meeting: Meeting
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                Circle().fill(meeting.tint.opacity(0.18))
+                Image(systemName: "phone.down.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(meeting.tint)
+            }
+            .frame(width: 40, height: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("CALL ENDED · MEETING OVER?")
+                    .font(.system(size: 9, weight: .bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.secondary)
+                Text(meeting.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Button { state.endEarly(meeting) } label: {
+                        Text("End meeting")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(Capsule().fill(meeting.tint.gradient))
+                    }
+                    .buttonStyle(PressableStyle())
+                    Button { state.keepGoing(meeting) } label: {
+                        Text("Still in it")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(Capsule().fill(.primary.opacity(0.1)))
+                    }
+                    .buttonStyle(PressableStyle())
+                }
+                .padding(.top, 2)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            LinearGradient(colors: [meeting.tint.opacity(0.22), .clear], startPoint: .leading, endPoint: .trailing)
+        }
     }
 }
 

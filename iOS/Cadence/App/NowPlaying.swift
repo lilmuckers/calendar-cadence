@@ -180,7 +180,9 @@ final class MeetingAudioHandoff: NSObject, AVSpeechSynthesizerDelegate {
 
     /// Fades out whatever's playing, announces `meeting`, then releases the audio session.
     /// `force` runs it even with nothing playing (the Settings test button).
-    func run(for meeting: Meeting, now: Date, nowPlaying: NowPlaying, spotify: SpotifyRemote, announce: Bool, force: Bool = false) {
+    /// `onPaused` hears what was stopped (Music, Spotify, some other app), so it can carry on later.
+    func run(for meeting: Meeting, now: Date, nowPlaying: NowPlaying, spotify: SpotifyRemote, announce: Bool, force: Bool = false,
+             onPaused: ((_ music: Bool, _ spotify: Bool, _ others: Bool) -> Void)? = nil) {
         let othersPlaying = session.isOtherAudioPlaying
         guard !running, force || othersPlaying else { return }
         running = true
@@ -200,7 +202,9 @@ final class MeetingAudioHandoff: NSObject, AVSpeechSynthesizerDelegate {
             let spotifyPaused = spotify.pauseForMeeting()
             // Some other player (YouTube Music, a podcast…) is the one being interrupted: remember,
             // so the desk can offer to let it carry on after the call.
-            if othersPlaying && !music && !spotifyPaused { nowPlaying.noteInterruptedOthers() }
+            let others = othersPlaying && !music && !spotifyPaused
+            if others { nowPlaying.noteInterruptedOthers() }
+            onPaused?(music, spotifyPaused, others)
             try? self.session.setCategory(.playback, mode: .spokenAudio, options: [])
             try? self.session.setActive(true)
             // 3. Say what it is, then 4. let go.

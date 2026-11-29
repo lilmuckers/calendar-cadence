@@ -82,6 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         state.onAlert = { meeting, style in router.alert(meeting, forcing: style) }
         state.onReminder = { reminder in router.remind(reminder) }
         state.onTestMediaFade = { router.media.test() }
+        state.onMeetingEndedEarly = { meeting in router.media.meetingEnded(meeting) }
         let inviteReview = InviteReviewController(state: state)
         let dailyPrep = DailyPrepController(state: state)
         state.onDailyPrep = { items in dailyPrep.show(items) }
@@ -254,6 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             _ = state.prefs.panelWithinMinutes
             _ = state.panelFocus == nil
             _ = state.panelStyle
+            _ = state.endPrompt
         } onChange: { [weak self] in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {

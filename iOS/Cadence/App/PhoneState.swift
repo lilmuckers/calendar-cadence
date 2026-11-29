@@ -113,11 +113,15 @@ final class PhoneState {
         agenda = merged
         snapshot = sources.first.map { first in
             var s = first.snapshot
-            guard sources.count > 1 else { return s }
-            s.meetings = merged.meetings
-            s.suppressedIDs = merged.suppressedIDs
-            s.agendaOnlyIDs = merged.agendaOnlyIDs
-            s.generatedAt = sources.map(\.snapshot.generatedAt).min() ?? s.generatedAt
+            if sources.count > 1 {
+                s.meetings = merged.meetings
+                s.suppressedIDs = merged.suppressedIDs
+                s.agendaOnlyIDs = merged.agendaOnlyIDs
+                s.generatedAt = sources.map(\.snapshot.generatedAt).min() ?? s.generatedAt
+            }
+            // A meeting a Mac ended early (its call stopped) is over here too: countdowns, the
+            // Live Activity and "now" all go by its end.
+            s.meetings = MeetingEnd.applying(merged.earlyEnds, to: s.meetings)
             return s
         }
     }
@@ -450,6 +454,7 @@ final class PhoneState {
             Self.saveSnapshots(snapshots)
             keepNotes(snap.notes)
             rebuildAgenda()
+            resumeAfterEarlyEnd(agenda.earlyEnds)
             planner.prune(keeping: meetings + ownMeetings)
             updateLiveActivity()
             updateWidgets()
@@ -717,10 +722,27 @@ final class PhoneState {
         // Music through this phone: fade it, say what's on, and free the headphones for the Mac.
         // The voice stands in for the chime then. Audio can only be taken while Cadence is on screen.
         if isActive && prefs.pauseMediaForAlerts && audioHandoff.otherAudioPlaying {
-            audioHandoff.run(for: meeting, now: now, nowPlaying: nowPlaying, spotify: spotify, announce: prefs.announceAlerts)
+            audioHandoff.run(for: meeting, now: now, nowPlaying: nowPlaying, spotify: spotify, announce: prefs.announceAlerts) { [weak self] music, spotify, others in
+                self?.pausedForMeeting = (meeting.id, music, spotify, others, Date())
+            }
         } else if prefs.alertSound {
             AlertSound.play()
         }
+    }
+
+    /// What a meeting alert stopped on this phone, so it can carry on if the meeting ends early.
+    @ObservationIgnored private var pausedForMeeting: (meetingID: String, music: Bool, spotify: Bool, others: Bool, at: Date)?
+
+    /// A Mac said a meeting ended early (its call stopped). If this phone's alert paused the music
+    /// for it, and nothing's playing since, carry on. Each device decides for its own music.
+    private func resumeAfterEarlyEnd(_ ended: [String: Date]) {
+        guard let paused = pausedForMeeting, ended[paused.meetingID] != nil else { return }
+        pausedForMeeting = nil
+        guard Date().timeIntervalSince(paused.at) < 4 * 3600, !audioHandoff.otherAudioPlaying,
+              !nowPlaying.musicPlaying, !spotify.isPlaying else { return }
+        if paused.music { nowPlaying.resumeMusic() }
+        else if paused.spotify, spotify.connected { spotify.play() }
+        else if paused.others, nowPlaying.othersInterrupted { resumeOthers(openIfStill: false) }
     }
 
     /// Settings → Media → Test: the hand-off on a demo meeting, even with nothing playing.

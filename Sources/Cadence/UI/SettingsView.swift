@@ -528,6 +528,18 @@ private struct GeneralTab: View {
                         .disabled(state.prefs.panelWithinMinutes > 0)
                 }
                 .disabled(!state.prefs.showPanel)
+                Toggle(isOn: $state.prefs.detectEarlyEnd) {
+                    Text("Ask when a call ends early")
+                    Text("When the microphone stops during a meeting, ask whether it's over. Music Cadence paused for it carries on, here and on your iPhone.")
+                }
+                Picker("If there's no answer", selection: $state.prefs.earlyEndTimeoutSeconds) {
+                    Text("End it after 30 seconds").tag(30)
+                    Text("End it after 1 minute").tag(60)
+                    Text("End it after 2 minutes").tag(120)
+                    Text("End it after 5 minutes").tag(300)
+                    Text("Keep asking").tag(0)
+                }
+                .disabled(!state.prefs.detectEarlyEnd)
                 let hidden = state.prefs.panelHiddenMeetings.count + state.prefs.panelHiddenSeries.count
                 LabeledContent("Hidden events") {
                     HStack {

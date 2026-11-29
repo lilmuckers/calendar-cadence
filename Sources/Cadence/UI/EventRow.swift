@@ -10,7 +10,7 @@ struct EventRow: View {
     @State private var hovering = false
 
     private var isPast: Bool { meeting.end <= state.now }
-    private var isLive: Bool { meeting.isInProgress(at: state.now) }
+    private var isLive: Bool { meeting.isInProgress(at: state.now) && state.earlyEnds[meeting.id] == nil }
     private var canExpand: Bool { meeting.physicalLocation != nil || notes != nil || meeting.organizer != nil }
     private var notes: String? {
         guard let n = meeting.notes else { return nil }

@@ -288,6 +288,7 @@ with that.
 | `workSchedule` | `WorkSchedule` (`WorkSchedule.swift`). Older: missing. |
 | `joinedIDs` | Meetings joined on this Mac. Older: missing. |
 | `notes` | `NotesBook` (`MeetingNotes.swift`): the user's meeting notes for these meetings (`notes`: meeting id → `MeetingNote`, `overrides`, `overrideEnds`). Sent again after every save. Older: missing. |
+| `earlyEnds` | Meeting id → ISO date: meetings that ended early on this Mac (the call stopped and the user said so, or didn't answer). The phone ends its copy at that time (spread to every Mac's id for the same meeting) and carries on music its own alert paused. Older: missing. |
 
 **`Meeting`** (`Meeting.swift`)
 
