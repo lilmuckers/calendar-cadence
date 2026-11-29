@@ -270,6 +270,46 @@ struct MeetingNotesTests {
         #expect(MentionMatcher.insertion(for: Attendee(name: "Bob")) == "Bob")
     }
 
+    // MARK: References
+
+    @Test func hashOpensTheReferenceList() {
+        let found = MentionMatcher.activeMention("see #road", caret: 9)
+        #expect(found?.trigger == .reference)
+        #expect(found?.query == "road")
+        #expect(found?.range == r(4, 5))
+        #expect(MentionMatcher.activeMention("@ja", caret: 3)?.trigger == .person)
+        #expect(MentionMatcher.activeMention("# Heading", caret: 9) == nil)     // a heading ends at the space
+        #expect(MentionMatcher.activeMention("x.com/a#b", caret: 9) == nil)     // a fragment, not a trigger
+        #expect(MentionMatcher.activeQuery("#road", caret: 5) == nil)           // "@" only
+    }
+
+    @Test func referencesComeFromTheAttachments() {
+        let u = { (s: String) in URL(string: s)! }
+        let enrichments = [
+            Enrichment(id: "e1", meetingID: "m1", title: "Links", content: .links([
+                EnrichmentLink(id: "l1", title: "Roadmap", url: u("https://docs.google.com/document/d/1")),
+                EnrichmentLink(id: "l2", title: "Status page", url: u("https://status.example.com")),
+                EnrichmentLink(id: "l3", title: "Dup", url: u("https://status.example.com")),
+                EnrichmentLink(id: "l4", title: "Mail", url: u("mailto:a@x.com")),
+            ])),
+            Enrichment(id: "e2", meetingID: "m1", title: "Pre-read",
+                       content: .markdown("Read [the RFC](https://github.com/o/r/pull/9) and https://example.com/q3.pdf first."),
+                       sources: [EnrichmentSource(id: "s1", name: "Budget sheet", url: u("https://example.com/budget.xlsx")),
+                                 EnrichmentSource(id: "s2", name: "Own knowledge")]),
+        ]
+        let refs = MentionMatcher.references(enrichments: enrichments)
+        #expect(refs.map(\.title) == ["Roadmap", "Status page", "the RFC", "q3.pdf", "Budget sheet"])
+        #expect(refs.map(\.kind) == [.file, .link, .link, .file, .file])
+        #expect(refs[2].from == "Pre-read")
+        #expect(MentionMatcher.suggestions("rfc", references: refs).map(\.title) == ["the RFC"])
+        #expect(MentionMatcher.suggestions("sheet", references: refs).map(\.title) == ["Budget sheet"])
+        #expect(MentionMatcher.suggestions("github", references: refs).map(\.title) == ["the RFC"])
+        #expect(MentionMatcher.suggestions("", references: refs).count == 5)
+        #expect(MentionMatcher.insertion(for: refs[0]) == "[Roadmap](https://docs.google.com/document/d/1)")
+        #expect(MentionMatcher.insertion(for: MentionReference(title: "a [b]", url: u("https://x.com/a)")))
+                == "[a (b)](https://x.com/a%29)")
+    }
+
     // MARK: Tools
 
     private func ctx(_ meetings: [Meeting], current: Meeting? = nil, defaults: Set<String> = []) -> NoteTools.Context {

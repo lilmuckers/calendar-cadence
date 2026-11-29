@@ -372,19 +372,33 @@ public enum MarkdownFormatting {
 public enum MentionMatcher {
     public static let maxQuery = 40
 
+    /// What starts a mention: "@" for people, "#" for links and files.
+    public enum Trigger: Character, CaseIterable, Sendable {
+        case person = "@"
+        case reference = "#"
+    }
+
     /// The `@word` the caret is at the end of, if any: the range includes the "@". The "@" must start
     /// a line or follow whitespace, so an email address doesn't trigger it.
     public static func activeQuery(_ text: String, caret: Int) -> (range: NSRange, query: String)? {
+        guard let found = activeMention(text, caret: caret), found.trigger == .person else { return nil }
+        return (found.range, found.query)
+    }
+
+    /// The `@word` or `#word` the caret is at the end of, if any (the range includes the trigger).
+    /// The trigger must start a line or follow whitespace, so an email address or a `#` inside a URL
+    /// doesn't open the list; a heading's "# " ends it at the space.
+    public static func activeMention(_ text: String, caret: Int) -> (trigger: Trigger, range: NSRange, query: String)? {
         let ns = text as NSString
         guard caret > 0, caret <= ns.length else { return nil }
         var i = caret
         while i > 0 {
             let c = ns.character(at: i - 1)
-            if c == 0x40 { // "@"
+            if let scalar = Unicode.Scalar(c), let trigger = Trigger(rawValue: Character(scalar)) {
                 if i - 1 > 0, let before = Unicode.Scalar(ns.character(at: i - 2)),
                    !CharacterSet.whitespacesAndNewlines.contains(before) { return nil }
                 let range = NSRange(location: i - 1, length: caret - (i - 1))
-                return (range, ns.substring(with: NSRange(location: i, length: caret - i)))
+                return (trigger, range, ns.substring(with: NSRange(location: i, length: caret - i)))
             }
             guard let scalar = Unicode.Scalar(c), isQueryCharacter(scalar), caret - i < maxQuery else { return nil }
             i -= 1
@@ -455,6 +469,135 @@ public enum MentionMatcher {
     public static func insertion(for p: MentionPerson) -> String {
         guard let email = p.email else { return p.name }
         return "[\(p.name)](mailto:\(email))"
+    }
+
+    // MARK: References
+
+    /// What "#" can link to: the links an assistant attached, the documents and pages it cited, links
+    /// in its notes and agenda, and the event's own URL. One entry per URL, in drawer order.
+    public static func references(enrichments: [Enrichment], meeting: Meeting? = nil) -> [MentionReference] {
+        var seen = Set<String>()
+        var out: [MentionReference] = []
+        func add(_ title: String?, _ url: URL?, _ kind: MentionReference.Kind, from: String?, note: String? = nil) {
+            guard let url, let scheme = url.scheme?.lowercased(), ["http", "https", "file"].contains(scheme) else { return }
+            guard seen.insert(url.absoluteString.lowercased()).inserted else { return }
+            let name = title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+            out.append(MentionReference(title: name ?? MentionReference.fallbackTitle(url), url: url, kind: kind,
+                                        from: from?.nilIfEmpty, note: note?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty))
+        }
+        for e in enrichments {
+            switch e.content {
+            case .links(let links):
+                for l in links { add(l.title, l.url, MentionReference.looksLikeFile(l.url) ? .file : .link, from: e.title, note: l.note) }
+            case .markdown(let text):
+                for (title, url) in links(in: text) { add(title, url, MentionReference.looksLikeFile(url) ? .file : .link, from: e.title) }
+            case .agenda(let items):
+                for item in items { for (title, url) in links(in: item.title) { add(title, url, .link, from: e.title) } }
+            default: break
+            }
+        }
+        for e in enrichments {
+            for s in e.sources { add(s.name, s.url, .file, from: e.title, note: s.detail) }
+        }
+        if let meeting, let url = meeting.url, url != meeting.joinLink?.url { add(meeting.title, url, .event, from: "Calendar event") }
+        return out
+    }
+
+    /// References matching `query`, best first: title starts with it, then a later title word, then
+    /// the host, then anywhere in the title or address.
+    public static func suggestions(_ query: String, references: [MentionReference], limit: Int = 8) -> [MentionReference] {
+        let q = query.lowercased()
+        func rank(_ r: MentionReference) -> Int? {
+            if q.isEmpty { return 0 }
+            let title = r.title.lowercased()
+            if title.hasPrefix(q) { return 0 }
+            if title.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).dropFirst().contains(where: { $0.hasPrefix(q) }) { return 1 }
+            if r.host.lowercased().hasPrefix(q) { return 2 }
+            if title.contains(q) || r.url.absoluteString.lowercased().contains(q) { return 3 }
+            return nil
+        }
+        return references.enumerated().compactMap { i, r in rank(r).map { (r, $0, i) } }
+            .sorted { ($0.1, $0.2) < ($1.1, $1.2) }
+            .prefix(limit).map(\.0)
+    }
+
+    /// What a picked reference becomes in the note: a markdown link named for it.
+    public static func insertion(for r: MentionReference) -> String {
+        let title = r.title.replacingOccurrences(of: "[", with: "(").replacingOccurrences(of: "]", with: ")")
+        let url = r.url.absoluteString.replacingOccurrences(of: " ", with: "%20").replacingOccurrences(of: ")", with: "%29")
+        return "[\(title)](\(url))"
+    }
+
+    /// `[title](url)` links and bare http(s) URLs in some markdown, in order.
+    static func links(in text: String) -> [(String?, URL)] {
+        var out: [(String?, URL)] = []
+        let ns = text as NSString
+        var covered = IndexSet()
+        if let re = try? NSRegularExpression(pattern: #"\[([^\]\n]+)\]\(([^)\s]+)\)"#) {
+            for m in re.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+                covered.insert(integersIn: Range(m.range)!)
+                if let url = URL(string: ns.substring(with: m.range(at: 2))) { out.append((ns.substring(with: m.range(at: 1)), url)) }
+            }
+        }
+        if let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) {
+            for m in detector.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+                guard let url = m.url, !covered.contains(m.range.location),
+                      ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { continue }
+                out.append((nil, url))
+            }
+        }
+        return out
+    }
+}
+
+/// Something "#" can link to in the notes: a link, document or page from the meeting's attachments.
+public struct MentionReference: Equatable, Identifiable, Sendable {
+    public enum Kind: String, Sendable {
+        /// A link an assistant attached (or put in its notes).
+        case link
+        /// A document or page: a cited source, or a link to a file.
+        case file
+        /// The calendar event's own URL.
+        case event
+    }
+
+    public var title: String
+    public var url: URL
+    public var kind: Kind
+    /// The attachment it came from ("Links", "Pre-read"…).
+    public var from: String?
+    public var note: String?
+
+    public init(title: String, url: URL, kind: Kind = .link, from: String? = nil, note: String? = nil) {
+        self.title = title; self.url = url; self.kind = kind; self.from = from; self.note = note
+    }
+
+    public var id: String { url.absoluteString }
+    public var host: String {
+        if url.isFileURL { return "File" }
+        return (url.host ?? url.absoluteString).replacingOccurrences(of: "www.", with: "")
+    }
+
+    public var symbol: String {
+        switch kind {
+        case .link: return "link"
+        case .file: return "doc.text"
+        case .event: return "calendar"
+        }
+    }
+
+    static func fallbackTitle(_ url: URL) -> String {
+        if url.isFileURL || looksLikeFile(url), let name = url.lastPathComponent.removingPercentEncoding?.nilIfEmpty, name != "/" { return name }
+        return (url.host ?? url.absoluteString).replacingOccurrences(of: "www.", with: "")
+    }
+
+    static func looksLikeFile(_ url: URL) -> Bool {
+        if url.isFileURL { return true }
+        let ext = url.pathExtension.lowercased()
+        if ["pdf", "doc", "docx", "xls", "xlsx", "csv", "ppt", "pptx", "key", "pages", "numbers", "md", "txt", "png", "jpg", "jpeg", "zip"].contains(ext) { return true }
+        let host = url.host?.lowercased() ?? ""
+        return ["docs.google.com", "drive.google.com", "sharepoint.com", "onedrive.live.com", "1drv.ms", "dropbox.com", "box.com",
+                "notion.so", "figma.com", "quip.com", "paper.dropbox.com"].contains { host == $0 || host.hasSuffix("." + $0) }
     }
 }
 

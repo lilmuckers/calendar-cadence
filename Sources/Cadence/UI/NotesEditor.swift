@@ -6,6 +6,26 @@ import UniformTypeIdentifiers
 
 // MARK: - Model
 
+/// A row in the mention list: someone for "@", a link or file for "#".
+enum NoteMention: Equatable, Identifiable {
+    case person(MentionPerson)
+    case reference(MentionReference)
+
+    var id: String {
+        switch self {
+        case .person(let p): return "p:" + p.id
+        case .reference(let r): return "r:" + r.id
+        }
+    }
+
+    var insertion: String {
+        switch self {
+        case .person(let p): return MentionMatcher.insertion(for: p)
+        case .reference(let r): return MentionMatcher.insertion(for: r)
+        }
+    }
+}
+
 /// Ties the notes text view to the toolbar, the @-mention list and saving.
 @MainActor
 @Observable
@@ -15,8 +35,10 @@ final class NotesEditorModel {
     private(set) var people: [MentionPerson]
     /// When the notes were last written to the store.
     private(set) var savedAt: Date?
-    /// People matching the "@…" being typed, best first (empty: no list).
-    private(set) var mentions: [MentionPerson] = []
+    /// Links and files from the meeting's attachments, for "#".
+    private(set) var references: [MentionReference] = []
+    /// People matching the "@…" (or links matching the "#…") being typed, best first (empty: no list).
+    private(set) var mentions: [NoteMention] = []
     var mentionIndex = 0
     /// Where the caret is, top-left in the editor's own coordinates (for placing the mention list).
     private(set) var caretPoint: CGPoint = .zero
@@ -42,6 +64,10 @@ final class NotesEditorModel {
 
     func update(meeting: Meeting, briefs: [PersonBrief]) {
         people = MentionMatcher.people(attendees: meeting.attendees, briefs: briefs)
+    }
+
+    func update(references list: [MentionReference]) {
+        references = list
     }
 
     // MARK: Saving
@@ -108,11 +134,14 @@ final class NotesEditorModel {
 
     func refreshMentions() {
         guard let tv = textView, tv.selectedRange().length == 0,
-              let found = MentionMatcher.activeQuery(tv.string, caret: tv.selectedRange().location) else {
+              let found = MentionMatcher.activeMention(tv.string, caret: tv.selectedRange().location) else {
             clearMentions()
             return
         }
-        let list = MentionMatcher.suggestions(found.query, people: people)
+        let list: [NoteMention] = switch found.trigger {
+        case .person: MentionMatcher.suggestions(found.query, people: people).map(NoteMention.person)
+        case .reference: MentionMatcher.suggestions(found.query, references: references).map(NoteMention.reference)
+        }
         guard !list.isEmpty else { clearMentions(); return }
         if list.map(\.id) != mentions.map(\.id) { mentionIndex = 0 }
         mentions = list
@@ -125,10 +154,10 @@ final class NotesEditorModel {
         mentionRange = nil
     }
 
-    func pickMention(_ a: MentionPerson? = nil) {
-        guard let tv = textView, let range = mentionRange else { return }
-        let person = a ?? mentions[min(mentionIndex, mentions.count - 1)]
-        let insert = MentionMatcher.insertion(for: person) + " "
+    func pickMention(_ a: NoteMention? = nil) {
+        guard let tv = textView, let range = mentionRange, !mentions.isEmpty || a != nil else { return }
+        let picked = a ?? mentions[min(mentionIndex, mentions.count - 1)]
+        let insert = picked.insertion + " "
         if tv.shouldChangeText(in: range, replacementString: insert) {
             tv.textStorage?.replaceCharacters(in: range, with: insert)
             tv.didChangeText()
@@ -289,6 +318,7 @@ struct NotesSection: View {
         .onChange(of: note?.markdown) { _, markdown in model?.storeChanged(markdown ?? "", updated: state.note(for: meeting)?.updated) }
         .onChange(of: meeting.attendees) { _, _ in model?.update(meeting: meeting, briefs: briefs) }
         .onChange(of: briefs) { _, list in model?.update(meeting: meeting, briefs: list) }
+        .onChange(of: references) { _, list in model?.update(references: list) }
         .onDisappear { model?.flush() }
     }
 
@@ -300,6 +330,11 @@ struct NotesSection: View {
         }
     }
 
+    /// Links and files from the meeting's attachments, for "#".
+    private var references: [MentionReference] {
+        MentionMatcher.references(enrichments: state.enrichments(for: meeting), meeting: meeting)
+    }
+
     private func makeModel() {
         guard model == nil else { return }
         let m = meeting
@@ -309,6 +344,7 @@ struct NotesSection: View {
         }
         made.onEscape = onEscape
         made.update(meeting: m, briefs: briefs)
+        made.update(references: references)
         model = made
     }
 
@@ -327,7 +363,7 @@ struct NotesSection: View {
             if let saved = model.savedAt {
                 Text("Saved · \(Theme.time(saved))").font(.system(size: 10).monospacedDigit()).foregroundStyle(.white.opacity(0.5))
             } else {
-                Text("Type @ to mention someone").font(.system(size: 10)).foregroundStyle(.white.opacity(0.4))
+                Text(model.references.isEmpty ? "Type @ to mention someone" : "@ for people · # for links").font(.system(size: 10)).foregroundStyle(.white.opacity(0.4))
             }
             // Editing notes that were showing rendered: back to the rendered view.
             if review {
@@ -352,8 +388,9 @@ struct NotesSection: View {
     }
 }
 
-/// People matching what's typed after "@", just above the caret (below it on the first lines). With
-/// attendee briefs attached, rows show the picture and role, and the highlighted person's brief.
+/// People matching what's typed after "@" (links and files after "#"), just above the caret (below it
+/// on the first lines). With attendee briefs attached, rows show the picture and role, and the
+/// highlighted person's brief.
 private struct MentionList: View {
     static let plainRow: CGFloat = 26
     static let profileRow: CGFloat = 36
@@ -364,31 +401,26 @@ private struct MentionList: View {
     var body: some View {
         let rows = Array(model.mentions.enumerated())
         let caret = model.caretPoint
-        let profiles = model.mentions.contains { $0.brief != nil }
+        let profiles = model.mentions.contains {
+            switch $0 {
+            case .person(let p): return p.brief != nil
+            case .reference: return true
+            }
+        }
         let rowHeight = profiles ? Self.profileRow : Self.plainRow
         let highlighted = model.mentions.indices.contains(model.mentionIndex) ? model.mentions[model.mentionIndex] : nil
-        let notes = highlighted?.notes
+        let notes: String? = if case .person(let p) = highlighted { p.notes } else { nil }
         // Its size is known up front, so it can be placed without measuring it.
         let height = CGFloat(rows.count) * rowHeight + 8 + (notes == nil ? 0 : Self.briefHeight)
         let above = caret.y - height - 2
         let y = above >= -24 ? above : caret.y + Self.lineHeight + 2
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(rows, id: \.offset) { i, person in
-                Button { model.pickMention(person) } label: {
-                    HStack(spacing: 8) {
-                        if profiles {
-                            PersonAvatar(name: person.name, photo: person.photo, tint: .accentColor, size: 26)
-                                .scaleEffect(0.85)
-                        }
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(person.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                            if profiles, let detail = person.role ?? person.email {
-                                Text(detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                        if !profiles, let email = person.email, person.attendee?.name != nil {
-                            Text(email).font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+            ForEach(rows, id: \.offset) { i, item in
+                Button { model.pickMention(item) } label: {
+                    Group {
+                        switch item {
+                        case .person(let person): personRow(person, profiles: profiles)
+                        case .reference(let ref): referenceRow(ref)
                         }
                     }
                     .padding(.horizontal, 8)
@@ -414,6 +446,40 @@ private struct MentionList: View {
         .shadow(radius: 8)
         .frame(height: height, alignment: .top)
         .offset(x: max(0, caret.x - 8), y: y)
+    }
+
+    private func personRow(_ person: MentionPerson, profiles: Bool) -> some View {
+        HStack(spacing: 8) {
+            if profiles {
+                PersonAvatar(name: person.name, photo: person.photo, tint: .accentColor, size: 26)
+                    .scaleEffect(0.85)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(person.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                if profiles, let detail = person.role ?? person.email {
+                    Text(detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+            if !profiles, let email = person.email, person.attendee?.name != nil {
+                Text(email).font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+            }
+        }
+    }
+
+    private func referenceRow(_ ref: MentionReference) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: ref.symbol)
+                .font(.system(size: 11, weight: .semibold))
+                .frame(width: 22, height: 22)
+                .background(RoundedRectangle(cornerRadius: 5).fill(.white.opacity(0.1)))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(ref.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                Text([ref.host, ref.from].compactMap { $0 }.joined(separator: " · "))
+                    .font(.system(size: 10)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
     }
 }
 
