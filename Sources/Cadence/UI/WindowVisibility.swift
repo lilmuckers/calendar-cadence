@@ -18,7 +18,8 @@ private struct WindowVisibilityModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.windowVisible, visible)
-            .background(WindowVisibilityReader(visible: $visible))
+            // ImageRenderer can't draw AppKit views and paints a "prohibited" placeholder instead.
+            .background { if !MenuBarView.screenshotMode { WindowVisibilityReader(visible: $visible) } }
     }
 }
 
