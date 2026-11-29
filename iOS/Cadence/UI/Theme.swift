@@ -35,24 +35,21 @@ struct MeetingRow: View {
     @Environment(PhoneState.self) private var state
     let meeting: Meeting
     var compact = false
+    /// Tapping the title side of the row opens the meeting (its attachments and notes). The Notes and
+    /// Join buttons keep their own taps.
+    var onOpen: (() -> Void)?
     @State private var showNotes = false
 
     var body: some View {
         let past = meeting.end <= state.now
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 2).fill(meeting.tint).frame(width: 4)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(meeting.title).font(compact ? .subheadline.weight(.semibold) : .headline).lineLimit(1)
-                    if meeting.isInProgress(at: state.now) {
-                        Text("NOW").font(.caption2.weight(.heavy)).padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(meeting.tint.opacity(0.3), in: Capsule())
-                    }
-                }
-                Text("\(Theme.range(meeting)) · \(Theme.detail(meeting))")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            if let onOpen {
+                Button(action: onOpen) { summary }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Shows what's attached to this meeting")
+            } else {
+                summary
             }
-            Spacer(minLength: 4)
             if state.hasNotes(meeting) {
                 Button { showNotes = true } label: {
                     Image(systemName: "note.text")
@@ -77,6 +74,30 @@ struct MeetingRow: View {
         .opacity(past ? 0.45 : 1)
         .fixedSize(horizontal: false, vertical: true)
         .sheet(isPresented: $showNotes) { NotesSheet(meeting: meeting) }
+    }
+
+    /// Colour bar, title and time, filling the space up to the buttons.
+    private var summary: some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 2).fill(meeting.tint).frame(width: 4)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(meeting.title).font(compact ? .subheadline.weight(.semibold) : .headline).lineLimit(1)
+                    if meeting.isInProgress(at: state.now) {
+                        Text("NOW").font(.caption2.weight(.heavy)).padding(.horizontal, 5).padding(.vertical, 1)
+                            .background(meeting.tint.opacity(0.3), in: Capsule())
+                    }
+                    if onOpen != nil, !state.enrichments(for: meeting).isEmpty {
+                        Image(systemName: "paperclip").font(.caption.weight(.semibold)).foregroundStyle(meeting.tint)
+                            .accessibilityLabel("Has attachments")
+                    }
+                }
+                Text("\(Theme.range(meeting)) · \(Theme.detail(meeting))")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+        }
+        .contentShape(Rectangle())
     }
 }
 
