@@ -77,9 +77,14 @@ struct JoinButton: View {
     let meeting: Meeting
     var size: ControlSize = .regular
     var afterJoin: (() -> Void)? = nil
+    /// Filled, glowing pill. When false it's a quiet tinted outline that fills on hover,
+    /// so a list of meetings doesn't become a column of bright buttons.
+    var prominent = true
+    @State private var hovering = false
 
     var body: some View {
         if let link = meeting.joinLink {
+            let filled = prominent || hovering
             Button {
                 state.join(meeting)
                 afterJoin?()
@@ -89,11 +94,14 @@ struct JoinButton: View {
                     .font(font)
                     .padding(.horizontal, size == .large ? 26 : 10)
                     .padding(.vertical, size == .large ? 14 : 5)
-                    .foregroundStyle(.white)
-                    .background(Capsule().fill(meeting.tint.gradient))
-                    .shadow(color: meeting.tint.opacity(0.35), radius: size == .large ? 18 : 4, y: 2)
+                    .foregroundStyle(filled ? AnyShapeStyle(.white) : AnyShapeStyle(meeting.tint))
+                    .background(Capsule().fill(filled ? AnyShapeStyle(meeting.tint.gradient) : AnyShapeStyle(meeting.tint.opacity(0.1))))
+                    .overlay(Capsule().strokeBorder(meeting.tint.opacity(filled ? 0 : 0.45), lineWidth: 1))
+                    .shadow(color: meeting.tint.opacity(prominent ? 0.35 : 0), radius: size == .large ? 18 : 4, y: 2)
+                    .animation(.easeOut(duration: 0.15), value: hovering)
             }
             .buttonStyle(PressableStyle())
+            .onHover { hovering = $0 }
             .help(state.joinHint(for: meeting) ?? "Join on \(link.service.displayName)")
         }
     }

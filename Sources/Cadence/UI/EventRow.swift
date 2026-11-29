@@ -25,6 +25,7 @@ struct EventRow: View {
                     .fill(meeting.tint.gradient)
                     .frame(width: 4)
                     .frame(maxHeight: .infinity)
+                    .help(meeting.calendar.title)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(meeting.isAllDay ? "All day" : Theme.time(meeting.start))
@@ -45,54 +46,6 @@ struct EventRow: View {
                             .font(.system(size: 13, weight: .semibold))
                             .lineLimit(expanded ? 3 : 1)
                         if isLive { LiveBadge(color: meeting.tint) }
-                        if state.clashes.contains(where: { $0.meetings.contains { $0.id == meeting.id } }) {
-                            Image(systemName: state.suppressedByClash.contains(meeting.id) ? "bell.slash.fill" : "exclamationmark.triangle.fill")
-                                .font(.system(size: 10))
-                                .foregroundStyle(.orange)
-                                .help(state.suppressedByClash.contains(meeting.id)
-                                      ? "Clash — you chose not to be alerted for this one. Right-click → Clash Alerts to change."
-                                      : "Overlaps another meeting. Right-click → Clash Alerts to choose which one alerts.")
-                        }
-                        if let prep = state.prep(for: meeting) {
-                            Button { state.onShowEnrichments?(meeting) } label: { PrepMark(prep: prep, tint: meeting.tint) }
-                                .buttonStyle(.plain)
-                        }
-                        if case let attached = state.enrichments(for: meeting), !attached.isEmpty {
-                            Button { state.onShowEnrichments?(meeting) } label: {
-                                Label("\(attached.count)", systemImage: "paperclip")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(meeting.tint)
-                            }
-                            .buttonStyle(.plain)
-                            .help("Attached by an assistant: " + attached.map(\.title).joined(separator: ", "))
-                        }
-                        if state.hasNotes(meeting) {
-                            Button { state.onShowNotes?(meeting) } label: {
-                                Image(systemName: "note.text")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(meeting.tint)
-                            }
-                            .buttonStyle(.plain)
-                            .help("Your notes for this meeting")
-                        }
-                        if state.isAgendaOnly(meeting) {
-                            Image(systemName: "bell.slash")
-                                .font(.system(size: 10))
-                                .foregroundStyle(.tertiary)
-                                .help("Agenda only — this calendar never alerts or clashes")
-                        }
-                        if state.isHiddenFromPanel(meeting) {
-                            Image(systemName: "eye.slash")
-                                .font(.system(size: 10))
-                                .foregroundStyle(.tertiary)
-                                .help("Hidden from the countdown panel")
-                        }
-                        if meeting.participation == .tentative || meeting.participation == .pending {
-                            Image(systemName: "questionmark.circle")
-                                .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
-                                .help(meeting.participation == .pending ? "Not responded" : "Tentative")
-                        }
                     }
                     metadata
                 }
@@ -100,7 +53,11 @@ struct EventRow: View {
                 Spacer(minLength: 4)
 
                 VStack(alignment: .trailing, spacing: 6) {
-                    if !isPast { JoinButton(meeting: meeting, size: .small) }
+                    if !isPast {
+                        // Only the meeting you're in or heading to next gets the filled pill.
+                        JoinButton(meeting: meeting, size: .small,
+                                   prominent: isLive || state.next?.id == meeting.id)
+                    }
                     if canExpand {
                         Image(systemName: "chevron.down")
                             .font(.system(size: 10, weight: .semibold))
@@ -183,20 +140,81 @@ struct EventRow: View {
         return min(1, max(0, state.now.timeIntervalSince(meeting.start) / meeting.duration))
     }
 
+    /// Second line: indicators that need action (clash, RSVP) in colour, then quiet grey ones,
+    /// then location and attendee count. Counts and details live in the tooltips and the expanded row.
     private var metadata: some View {
-        HStack(spacing: 6) {
-            Text(meeting.calendar.title)
-                .foregroundStyle(Color(meeting.calendar.color))
-            if let service = meeting.joinLink?.service {
-                dot
-                Label(service.displayName, systemImage: service.symbol).labelStyle(.titleOnly)
-            } else if let loc = meeting.physicalLocation {
-                dot
-                Label(loc, systemImage: "mappin").labelStyle(.titleAndIcon).lineLimit(1)
+        let isClash = state.clashes.contains(where: { $0.meetings.contains { $0.id == meeting.id } })
+        let needsReply = meeting.participation == .tentative || meeting.participation == .pending
+        let prep = state.prep(for: meeting)
+        let attached = state.enrichments(for: meeting)
+        let hasNotes = state.hasNotes(meeting)
+        let agendaOnly = state.isAgendaOnly(meeting)
+        let hidden = state.isHiddenFromPanel(meeting)
+        let actionable = isClash || needsReply
+        let quiet = prep != nil || !attached.isEmpty || hasNotes || agendaOnly || hidden
+        let details = meeting.physicalLocation != nil || meeting.attendeeCount > 1
+
+        return HStack(spacing: 6) {
+            if actionable {
+                HStack(spacing: 5) {
+                    if isClash {
+                        Image(systemName: state.suppressedByClash.contains(meeting.id) ? "bell.slash.fill" : "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                            .help(state.suppressedByClash.contains(meeting.id)
+                                  ? "Clash — you chose not to be alerted for this one. Right-click → Clash Alerts to change."
+                                  : "Overlaps another meeting. Right-click → Clash Alerts to choose which one alerts.")
+                    }
+                    if needsReply {
+                        Image(systemName: "questionmark.circle.fill")
+                            .foregroundStyle(.orange)
+                            .help(meeting.participation == .pending ? "Not responded" : "Tentative")
+                    }
+                }
             }
-            if meeting.attendeeCount > 1 {
-                dot
-                Label("\(meeting.attendeeCount)", systemImage: "person.2.fill").labelStyle(.titleAndIcon)
+            if quiet {
+                if actionable { dot }
+                HStack(spacing: 5) {
+                    if let prep {
+                        Button { state.onShowEnrichments?(meeting) } label: {
+                            Image(systemName: prep.preReads > 0 ? "book" : "checklist")
+                        }
+                        .buttonStyle(.plain)
+                        .help([prep.preReadLabel, prep.prepLabel].compactMap { $0 }.joined(separator: " · "))
+                    }
+                    if !attached.isEmpty {
+                        Button { state.onShowEnrichments?(meeting) } label: { Image(systemName: "paperclip") }
+                            .buttonStyle(.plain)
+                            .help("Attached by an assistant: " + attached.map(\.title).joined(separator: ", "))
+                    }
+                    if hasNotes {
+                        Button { state.onShowNotes?(meeting) } label: { Image(systemName: "note.text") }
+                            .buttonStyle(.plain)
+                            .help("Your notes for this meeting")
+                    }
+                    if agendaOnly {
+                        Image(systemName: "bell.slash")
+                            .help("Agenda only — this calendar never alerts or clashes")
+                    }
+                    if hidden {
+                        Image(systemName: "eye.slash")
+                            .help("Hidden from the countdown panel")
+                    }
+                }
+                .foregroundStyle(.secondary)
+            }
+            if details {
+                if actionable || quiet { dot }
+                if let loc = meeting.physicalLocation {
+                    Label(loc, systemImage: "mappin").labelStyle(.titleAndIcon).lineLimit(1)
+                    if meeting.attendeeCount > 1 { dot }
+                }
+                if meeting.attendeeCount > 1 {
+                    Label("\(meeting.attendeeCount)", systemImage: "person.2.fill").labelStyle(.titleAndIcon)
+                }
+            }
+            if !actionable && !quiet && !details {
+                // Keep every row two lines tall; the calendar name is the quiet fallback.
+                Text(meeting.calendar.title)
             }
         }
         .font(.system(size: 11))
