@@ -52,6 +52,44 @@ struct MeetingNotesTests {
         #expect(book.note(for: m.id)?.markdown.count == NotesBook.maxLength)
     }
 
+    @Test func writtenMeetingsSkipsEmptyNotesAndUsesStandIns() {
+        var book = NotesBook()
+        let loaded = meeting("m1"), gone = meeting("m2", calendar: home, start: t0 - day), blank = meeting("m3")
+        book.save(loaded, markdown: "Agenda", now: t0)
+        book.save(gone, markdown: "Old notes", now: t0)
+        book.save(blank, markdown: "Draft", now: t0)
+        book.save(blank, markdown: "  \n ", now: t0)                 // emptied again: whitespace only
+        let list = book.writtenMeetings(known: [loaded], calendars: [home])
+        #expect(Set(list.map(\.id)) == ["m1", "m2"])
+        #expect(list.first { $0.id == "m1" } == loaded)
+        let standIn = list.first { $0.id == "m2" }
+        #expect(standIn?.title == "Weekly sync")
+        #expect(standIn?.start == t0 - day)
+        #expect(standIn?.calendar == home)
+    }
+
+    @Test func standInWithoutItsCalendar() {
+        var book = NotesBook()
+        let m = Meeting(id: "s@1", title: "Standup", start: t0, end: t0 + 900, calendar: work, recurs: true, series: "s")
+        book.save(m, markdown: "x", now: t0)
+        let standIn = book.note(for: "s@1")!.placeholder(calendar: nil)
+        #expect(standIn.calendar.id == "work")
+        #expect(standIn.recurs)
+        #expect(standIn.seriesID == "s")
+    }
+
+    @Test func linkKinds() {
+        func kind(_ s: String) -> LinkKind { LinkKind(URL(string: s)!) }
+        #expect(kind("mailto:priya@example.com") == .person)
+        #expect(kind("file:///Users/me/plan.key") == .file)
+        #expect(kind("https://example.com/files/Q3%20plan.PDF") == .file)
+        #expect(kind("https://docs.google.com/document/d/abc/edit") == .file)
+        #expect(kind("https://acme.sharepoint.com/sites/x/y") == .file)
+        #expect(kind("https://www.dropbox.com/s/abc") == .file)
+        #expect(kind("https://example.com/dashboard") == .web)
+        #expect(kind("https://notdropbox.com/x") == .web)
+    }
+
     @Test func appendAddsALineAndSwitchesNotesOn() throws {
         var book = NotesBook()
         let m = meeting()

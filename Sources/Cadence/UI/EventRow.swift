@@ -158,7 +158,7 @@ struct EventRow: View {
                 }
             }
             Button("Show in Calendar") { state.openInCalendar(meeting) }
-            if !state.enrichments(for: meeting).isEmpty {
+            if state.hasAttachmentsOrNotes(meeting) {
                 Button("View Attachments…") { state.onShowAttachments?(meeting) }
             }
             if !meeting.isAllDay {

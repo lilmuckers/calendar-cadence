@@ -228,7 +228,7 @@ struct CountdownPanelView: View {
                 Button("Join \(m.title)") { state.join(m) }
                 JoinInMenu(meeting: m)
             }
-            if !state.enrichments(for: m).isEmpty {
+            if state.hasAttachmentsOrNotes(m) {
                 Button("View Attachments…") { state.onShowAttachments?(m) }
             }
             NotesMenu(meeting: m)
