@@ -155,7 +155,7 @@ enum ScreenshotRenderer {
         - Ship the **new onboarding** in the 2.4 release
         - Keep the _old_ settings screen for one more cycle
         ## Actions
-        1. [Priya Shah](mailto:priya@example.com) to update the Figma file
+        1. [Priya Shah](mailto:priya@example.com) to update the [onboarding spec](https://docs.google.com/document/d/x) and the Figma file
         2. [Sam Okafor](mailto:sam@example.com) to check analytics for drop-off
         > "Fewer steps, not prettier steps" — Jordan
 

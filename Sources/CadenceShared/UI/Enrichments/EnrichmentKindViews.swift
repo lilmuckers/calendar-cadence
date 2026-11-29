@@ -20,15 +20,48 @@ struct MarkdownView: View {
         (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
     }
 
+    /// Inline markdown as text, with people links (@-mentions, email addresses) and file links
+    /// (documents, drives) marked by a small icon and their own colour, so they stand out from web links.
+    static func text(_ s: String) -> Text {
+        var attributed = inline(s)
+        var marks: [(AttributedString.Index, LinkKind)] = []
+        var previous: URL?
+        for run in attributed.runs {
+            defer { previous = run.link }
+            guard let url = run.link else { continue }
+            let kind = LinkKind(url)
+            guard kind != .web else { continue }
+            attributed[run.range].foregroundColor = kind == .person ? personTint : fileTint
+            // One icon per link, even when it's split into runs (bold inside a link).
+            if previous != url { marks.append((run.range.lowerBound, kind)) }
+        }
+        guard !marks.isEmpty else { return Text(attributed) }
+        var out = Text(verbatim: "")
+        var cursor = attributed.startIndex
+        for (at, kind) in marks {
+            out = Text("\(out)\(Text(AttributedString(attributed[cursor..<at])))\(icon(kind))")
+            cursor = at
+        }
+        return Text("\(out)\(Text(AttributedString(attributed[cursor...])))")
+    }
+
+    static let personTint = Color(red: 0.45, green: 0.85, blue: 0.8)
+    static let fileTint = Color(red: 0.98, green: 0.78, blue: 0.4)
+
+    private static func icon(_ kind: LinkKind) -> Text {
+        let symbol = kind == .person ? "person.crop.circle.fill" : "doc.fill"
+        return Text("\(Image(systemName: symbol))\u{2009}").foregroundColor(kind == .person ? personTint : fileTint)
+    }
+
     @ViewBuilder private func blockView(_ block: MarkdownBlock) -> some View {
         let body: CGFloat = compact ? 12 : 14
         switch block {
         case .heading(let level, let text):
-            Text(Self.inline(text))
+            MarkdownView.text(text)
                 .font(.system(size: [0, 20, 17, 15][level] - (compact ? 3 : 0), weight: level == 3 ? .semibold : .bold, design: .rounded))
                 .padding(.top, compact ? 2 : 4)
         case .paragraph(let text):
-            Text(Self.inline(text)).font(.system(size: body)).foregroundStyle(.white.opacity(0.9))
+            MarkdownView.text(text).font(.system(size: body)).foregroundStyle(.white.opacity(0.9))
                 .fixedSize(horizontal: false, vertical: true)
         case .list(let items):
             VStack(alignment: .leading, spacing: 4) {
@@ -45,7 +78,7 @@ struct MarkdownView: View {
                         }
                         .foregroundStyle(.white.opacity(0.5))
                         .frame(minWidth: 12, alignment: .trailing)
-                        Text(Self.inline(item.text)).fixedSize(horizontal: false, vertical: true)
+                        MarkdownView.text(item.text).fixedSize(horizontal: false, vertical: true)
                             .strikethrough(item.task == true, color: .white.opacity(0.4))
                     }
                     .font(.system(size: body))
@@ -55,7 +88,7 @@ struct MarkdownView: View {
         case .quote(let text):
             HStack(spacing: 8) {
                 Capsule().fill(.tint).frame(width: 3)
-                Text(Self.inline(text)).font(.system(size: body).italic()).foregroundStyle(.white.opacity(0.75))
+                MarkdownView.text(text).font(.system(size: body).italic()).foregroundStyle(.white.opacity(0.75))
                     .fixedSize(horizontal: false, vertical: true)
             }
         case .code(_, let text):
@@ -130,7 +163,7 @@ struct PreReadView: View {
                     ForEach(Array(preRead.focus.enumerated()), id: \.offset) { _, point in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Image(systemName: "scope").font(.system(size: 11, weight: .bold)).foregroundStyle(.tint)
-                            Text(MarkdownView.inline(point)).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                            MarkdownView.text(point).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
@@ -171,7 +204,7 @@ struct ChecklistView: View {
                                 .font(.system(size: 17))
                                 .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.white.opacity(0.4)))
                                 .contentTransition(.symbolEffect(.replace))
-                            Text(MarkdownView.inline(item.text))
+                            MarkdownView.text(item.text)
                                 .font(.system(size: 14))
                                 .strikethrough(on, color: .white.opacity(0.4))
                                 .foregroundStyle(.white.opacity(on ? 0.5 : 0.95))
@@ -541,7 +574,7 @@ struct LogView: View {
             Image(systemName: e.type == .decision ? "checkmark.seal.fill" : (e.type == .action ? "arrow.right.circle.fill" : "text.bubble.fill"))
                 .foregroundStyle(.tint)
             VStack(alignment: .leading, spacing: 2) {
-                Text(MarkdownView.inline(e.text)).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                MarkdownView.text(e.text).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
                 let meta = [e.owner, e.due.map { "due \($0)" }, e.by == .assistant ? "from assistant" : e.at?.formatted(date: .omitted, time: .shortened)]
                     .compactMap { $0 }.joined(separator: " · ")
                 if !meta.isEmpty { Text(meta).font(.system(size: 11)).foregroundStyle(.white.opacity(0.45)) }

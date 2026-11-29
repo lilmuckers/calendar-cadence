@@ -8,10 +8,22 @@ extension AppState {
     func enrichmentState(_ e: Enrichment, _ m: Meeting) -> EnrichmentState { enrichments.state(e, m) }
 
     /// Every meeting with attachments, loaded or stored, oldest first (the attachments window).
-    var attachedMeetings: [Meeting] { enrichments.book.attachedMeetings(known: meetings) }
+    /// Every meeting with an attachment or notes the user wrote (past ones too), in time order.
+    var attachedMeetings: [Meeting] {
+        var list = enrichments.book.attachedMeetings(known: meetings)
+        let ids = Set(list.map(\.id))
+        list += notes.book.writtenMeetings(known: meetings + allMeetings, calendars: calendars).filter { !ids.contains($0.id) }
+        return list.sorted { ($0.start, $0.title, $0.id) < ($1.start, $1.title, $1.id) }
+    }
 
-    /// A loaded meeting by id, else the copy stored with its attachments (past meetings).
-    func attachmentMeeting(id: String) -> Meeting? { meeting(id: id) ?? enrichments.book.storedMeeting(id: id) }
+    /// Whether the Attachments window has anything for `m`: attachments or written notes.
+    func hasAttachmentsOrNotes(_ m: Meeting) -> Bool { !enrichments(for: m).isEmpty || hasNotes(m) }
+
+    /// A loaded meeting by id, else the copy stored with its attachments or notes (past meetings).
+    func attachmentMeeting(id: String) -> Meeting? {
+        meeting(id: id) ?? enrichments.book.storedMeeting(id: id)
+            ?? notes.book.note(for: id).map { n in n.placeholder(calendar: calendars.first { $0.id == n.calendarID }) }
+    }
 
     /// What there is to read or do before this meeting (pre-reads, prep checklists), or nil.
     func prep(for m: Meeting) -> MeetingPrep? { enrichments.book.prep(for: m) }

@@ -12,8 +12,8 @@ final class AttachmentsModel {
     var revealToken = 0
 }
 
-/// Right-click a meeting → View Attachments: every meeting with something attached (past ones too),
-/// grouped by day, and what's attached to the selected one. A plain window, since a menu-bar app has no
+/// Right-click a meeting → View Attachments: every meeting with something attached or notes written
+/// (past ones too), grouped by day, and the selected one's attachments and notes. A plain window, since a menu-bar app has no
 /// SwiftUI `openWindow` until its menu has been opened.
 @MainActor
 final class AttachmentsWindowController: NSObject, NSWindowDelegate {
@@ -80,7 +80,7 @@ struct AttachmentsView: View {
                 AttachmentsDetail(meeting: m).id(m.id)
             } else {
                 ContentUnavailableView("Nothing attached yet", systemImage: "paperclip",
-                                       description: Text("When an assistant attaches notes, links or a pre-read to a meeting, it shows up here."))
+                                       description: Text("Notes you write for a meeting, and anything an assistant attaches to it (links, a pre-read, a checklist), show up here."))
             }
         }
     }
@@ -115,9 +115,16 @@ private struct AttachmentsRow: View {
             }
             Spacer(minLength: 4)
             if let prep = state.prep(for: meeting) { PrepMark(prep: prep, tint: meeting.tint, detailed: false) }
-            Label("\(state.enrichments(for: meeting).count)", systemImage: "paperclip")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.secondary)
+            if state.hasNotes(meeting) {
+                Image(systemName: "note.text").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                    .help("You wrote notes")
+            }
+            let count = state.enrichments(for: meeting).count
+            if count > 0 {
+                Label("\(count)", systemImage: "paperclip")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(.vertical, 3)
         .opacity(past ? 0.7 : 1)
@@ -146,11 +153,22 @@ private struct AttachmentsDetail: View {
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.secondary)
             }
-            EnrichmentPanel(meeting: meeting, enrichments: attached, state: { state.enrichmentState($0, meeting) },
-                            now: state.now, onAction: { state.applyEnrichment($0, meetingID: meeting.id) })
-                .padding(16)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Color(white: 0.12)))
+            if !attached.isEmpty {
+                EnrichmentPanel(meeting: meeting, enrichments: attached, state: { state.enrichmentState($0, meeting) },
+                                now: state.now, onAction: { state.applyEnrichment($0, meetingID: meeting.id) })
+                    .padding(16)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Color(white: 0.12)))
+            }
+            if state.hasNotes(meeting) {
+                // The user's own notes, rendered, with Edit (only when they wrote some). Shares the
+                // height with the attachments.
+                NotesSection(meeting: meeting, review: true, onEscape: {})
+                    .padding(16)
+                    .frame(maxWidth: .infinity, minHeight: 150, maxHeight: .infinity, alignment: .topLeading)
+                    .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Color(white: 0.12)))
+                    .environment(\.colorScheme, .dark)
+            }
         }
         .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

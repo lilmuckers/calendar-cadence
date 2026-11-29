@@ -52,6 +52,14 @@ public struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
     /// Nothing but whitespace.
     public var isEmpty: Bool { markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+    /// A stand-in for the meeting, from the copy kept with the note, for when it's no longer loaded.
+    /// `calendar` is the meeting's calendar if it's still connected.
+    public func placeholder(calendar: CalendarInfo?) -> Meeting {
+        Meeting(id: meetingID, title: title.isEmpty ? "Meeting" : title, start: start, end: end,
+                calendar: calendar ?? CalendarInfo(id: calendarID, title: "Calendar", sourceTitle: "", color: .gray),
+                recurs: seriesID != nil, series: seriesID)
+    }
+
     /// Keeps the meeting's latest title and times (it may have moved).
     mutating func refresh(from m: Meeting) {
         title = m.title
@@ -108,6 +116,14 @@ public struct NotesBook: Codable, Equatable, Sendable {
     /// Notes with text, newest meeting first.
     public var written: [MeetingNote] {
         notes.values.filter { !$0.isEmpty }.sorted { ($0.start, $0.meetingID) > ($1.start, $1.meetingID) }
+    }
+
+    /// The meetings with written notes: the loaded meeting when there is one, else a stand-in made
+    /// from the note (see `MeetingNote.placeholder`).
+    public func writtenMeetings(known: [Meeting], calendars: [CalendarInfo]) -> [Meeting] {
+        let byID = Dictionary(known.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let cals = Dictionary(calendars.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return written.map { byID[$0.meetingID] ?? $0.placeholder(calendar: cals[$0.calendarID]) }
     }
 
     public mutating func setEnabled(_ m: Meeting, _ on: Bool) {

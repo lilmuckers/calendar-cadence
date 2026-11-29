@@ -257,6 +257,9 @@ struct MenuBarView: View {
                 .controlSize(.mini)
             }
             Spacer()
+            IconButton(symbol: "paperclip", help: "Attachments and notes") {
+                leaveMenu { state.onShowAttachments?(nil) }
+            }
             IconButton(symbol: "arrow.clockwise", help: "Refresh") { Task { await state.refreshRemote() } }
             IconButton(symbol: "gearshape", help: "Settings") {
                 leaveMenu { openSettings() }

@@ -329,6 +329,14 @@ struct NotesSection: View {
             } else {
                 Text("Type @ to mention someone").font(.system(size: 10)).foregroundStyle(.white.opacity(0.4))
             }
+            // Editing notes that were showing rendered: back to the rendered view.
+            if review {
+                Button("Done") { model.flush(); editing = false }
+                    .buttonStyle(.borderless)
+                    .font(.system(size: 11, weight: .semibold))
+                    .padding(.leading, 6)
+                    .help("Save and show the notes rendered")
+            }
         }
     }
 
