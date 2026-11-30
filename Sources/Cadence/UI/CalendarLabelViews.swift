@@ -108,7 +108,26 @@ struct CalendarLabelChoices: View {
     }
 }
 
-/// Right-click → Calendar Label in the menu: relabel the meeting's calendar, or edit the labels.
+/// Right-click → “Work” Calendar → Label in the menu: relabel the meeting's calendar, or edit the labels.
+/// "“Work” Calendar ▸": what changes the whole calendar rather than this meeting (its label, agenda
+/// only, kept from assistants), kept apart in the meeting menu so it isn't changed by mistake.
+struct CalendarMenu: View {
+    @Environment(AppState.self) private var state
+    let meeting: Meeting
+
+    var body: some View {
+        let id = meeting.calendar.id
+        Menu("“\(meeting.calendar.title)” Calendar") {
+            CalendarLabelMenu(meeting: meeting)
+            Divider()
+            Toggle("Agenda Only (Never Alerts)", isOn: Binding(get: { state.isCalendarAgendaOnly(id) },
+                                                              set: { state.setCalendar(id, agendaOnly: $0) }))
+            Toggle("Hidden from Assistants", isOn: Binding(get: { state.isCalendarHiddenFromAssistants(id) },
+                                                          set: { state.setCalendar(id, hiddenFromAssistants: $0) }))
+        }
+    }
+}
+
 struct CalendarLabelMenu: View {
     @Environment(AppState.self) private var state
     @Environment(\.openSettings) private var openSettings
@@ -116,7 +135,7 @@ struct CalendarLabelMenu: View {
     let meeting: Meeting
 
     var body: some View {
-        Menu("Calendar Label") {
+        Menu("Label") {
             CalendarLabelChoices(calendarID: meeting.calendar.id)
             Divider()
             Button("Edit Labels…") {

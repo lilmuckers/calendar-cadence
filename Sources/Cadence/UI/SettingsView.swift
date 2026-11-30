@@ -431,21 +431,28 @@ private struct AlertsTab: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                Toggle("Morning summary", isOn: $state.prefs.summaryEnabled)
-                DatePicker("Send at", selection: summaryTime, displayedComponents: .hourAndMinute)
-                    .disabled(!state.prefs.summaryEnabled && !state.prefs.inviteReviewDaily)
+                if state.prefs.workSchedule.enabled {
+                    LabeledContent("When", value: "When your working day starts")
+                } else {
+                    DatePicker("When", selection: summaryTime, displayedComponents: .hourAndMinute)
+                        .disabled(!state.prefs.summaryEnabled && !state.prefs.inviteReviewDaily && !state.prefs.prepReviewDaily)
+                }
+                Toggle("Summary of the day", isOn: $state.prefs.summaryEnabled)
                 Toggle(isOn: $state.prefs.inviteReviewDaily) {
-                    Text("Ask me to RSVP each morning")
-                    Text("At the same time, if anything is waiting for a reply.")
+                    Text("Ask me to RSVP")
+                    Text("If anything is waiting for a reply.")
                 }
                 Toggle(isOn: $state.prefs.prepReviewDaily) {
                     Text("Show what needs prep today")
-                    Text(state.prefs.workSchedule.enabled
-                         ? "When your working day starts, if a meeting has a pre-read or prep attached."
-                         : "At the same time, if a meeting has a pre-read or prep attached.")
+                    Text("If a meeting has a pre-read or prep attached.")
                 }
             } header: {
                 Text("Each morning")
+            } footer: {
+                Text(state.prefs.workSchedule.enabled
+                     ? "All together, once a day, on working days only (Settings → Work)."
+                     : "All together, once a day.")
+                    .foregroundStyle(.secondary)
             }
             Section {
                 Picker("Look for invites", selection: $state.prefs.inviteHorizon) {
