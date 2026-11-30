@@ -15,7 +15,10 @@ final class MicrosoftCalendarProvider: CalendarProvider {
     private var cachedMeetings: [Meeting] = []
     private var categoryColors: [String: RGBAColor] = [:]
     /// Meeting id → Graph event id (series master for recurring ones), for replies.
+    /// Meeting id → its Graph event id (the occurrence's own, as calendarView expands series).
     private var refs: [String: String] = [:]
+    /// Meeting id → its series master's Graph id, for meetings that repeat.
+    private var seriesRefs: [String: String] = [:]
     private var defaultCalendar: (graphID: String, info: CalendarInfo)?
 
     private static let fields = "id,subject,start,end,isAllDay,isCancelled,isOrganizer,location,body,onlineMeeting,onlineMeetingUrl,responseStatus,showAs,organizer,attendees,categories,type,seriesMasterId,webLink"
@@ -93,8 +96,9 @@ final class MicrosoftCalendarProvider: CalendarProvider {
             let page: GraphList<GraphEvent> = try await get(next, token: token)
             for e in page.value {
                 guard let m = GraphMapper.meeting(e, calendar: info, categoryColors: categoryColors) else { continue }
-                // Replying to a series master answers every occurrence.
-                refs[m.id] = e.seriesMasterId ?? e.id
+                // Replying to the occurrence answers that day; to the series master, every occurrence.
+                refs[m.id] = e.id
+                seriesRefs[m.id] = e.type == "seriesMaster" ? e.id : e.seriesMasterId
                 out.append(m)
             }
             url = page.nextLink
@@ -121,8 +125,9 @@ final class MicrosoftCalendarProvider: CalendarProvider {
 
     func canRespond(_ meeting: Meeting) -> Bool { refs[meeting.id] != nil && account?.canWrite != false }
 
-    func respond(_ meeting: Meeting, _ reply: RSVP) async throws {
-        guard let account, let eventID = refs[meeting.id] else { throw ProviderError.unsupported }
+    func respond(_ meeting: Meeting, _ reply: RSVP, series: Bool) async throws {
+        guard let account, let occurrence = refs[meeting.id] else { throw ProviderError.unsupported }
+        let eventID = series ? seriesRefs[meeting.id] ?? occurrence : occurrence
         if account.canWrite == false { throw ProviderError.needsReconnect(account.label) }
         let token = try await auth.validAccessToken(for: account)
         let action = ["accept": "accept", "tentative": "tentativelyAccept", "decline": "decline"][reply.rawValue]!

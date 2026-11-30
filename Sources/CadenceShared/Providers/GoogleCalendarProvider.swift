@@ -16,6 +16,9 @@ final class GoogleCalendarProvider: CalendarProvider {
     private var cachedMeetings: [Meeting] = []
     /// Meeting id → where it lives in Google, for replies and colour changes.
     private var refs: [String: (calendarID: String, eventID: String)] = [:]
+    /// Meeting id → its recurring series' event id, for meetings that repeat (for a series invite,
+    /// which comes back unexpanded, that's its own id).
+    private var seriesRefs: [String: String] = [:]
     private var primary: (entry: GoogleCalendarListEntry, info: CalendarInfo)?
     /// Google calendar id → the colour labels the user set up for it in Google Calendar.
     private var labels: [String: [GoogleEventLabel]] = [:]
@@ -136,6 +139,7 @@ final class GoogleCalendarProvider: CalendarProvider {
         return events.compactMap { e in
             guard let m = GoogleMapper.meeting(e, calendar: info, labels: colors) else { return nil }
             refs[m.id] = (calendarID, e.id)
+            seriesRefs[m.id] = e.recurringEventId ?? (e.recurrence?.isEmpty == false ? e.id : nil)
             return m
         }
     }
@@ -207,23 +211,24 @@ final class GoogleCalendarProvider: CalendarProvider {
         return EventColorChoice.palette(labels: labels)
     }
 
-    func respond(_ meeting: Meeting, _ reply: RSVP) async throws {
-        try await sendReply(meeting, reply, comment: nil)
+    func respond(_ meeting: Meeting, _ reply: RSVP, series: Bool) async throws {
+        try await sendReply(meeting, reply, comment: nil, series: series)
     }
 
     func canDeclineWithNote(_ meeting: Meeting) -> Bool { canRespond(meeting) }
 
     func declineWithNote(_ meeting: Meeting, note: String) async throws {
-        try await sendReply(meeting, .decline, comment: note)
+        try await sendReply(meeting, .decline, comment: note, series: false)
     }
 
-    /// Sets our own response (and optionally the comment the organizer sees beside it) on this event.
-    /// `meeting` maps to the exact occurrence, so a recurring meeting changes only that day.
-    private func sendReply(_ meeting: Meeting, _ reply: RSVP, comment: String?) async throws {
+    /// Sets our own response (and optionally the comment the organizer sees beside it) on this
+    /// occurrence of `meeting`, or with `series` on the whole recurring series.
+    private func sendReply(_ meeting: Meeting, _ reply: RSVP, comment: String?, series: Bool) async throws {
         let (token, ref) = try await writable(meeting)
+        let eventID = try await replyTarget(meeting, ref: ref, series: series, token: token)
         // PATCH replaces the whole attendee list, so fetch it and change only our own entry. The ETag
         // makes the write fail rather than drop someone added to the list in between.
-        let path = "\(eventsPath(ref.calendarID))/\(escape(ref.eventID))"
+        let path = "\(eventsPath(ref.calendarID))/\(escape(eventID))"
         let current = try await send("GET", path, token: token)
         guard var attendees = current["attendees"] as? [[String: Any]],
               let me = attendees.firstIndex(where: { $0["self"] as? Bool == true }) else { throw ProviderError.unsupported }
@@ -232,8 +237,22 @@ final class GoogleCalendarProvider: CalendarProvider {
         _ = try await send("PATCH", path, query: ["sendUpdates": "all"], body: ["attendees": attendees],
                            ifMatch: current["etag"] as? String, token: token)
         // Google has it; show it now and pick up the rest of the change in the background.
-        updateCached(matching: ref.eventID, series: false) { $0.participation = reply.participation }
+        updateCached(matching: eventID, series: eventID == seriesRefs[meeting.id]) { $0.participation = reply.participation }
         Task { await refreshRemote() }
+    }
+
+    /// The event to reply on: the series for a whole-series reply, else this occurrence. A series
+    /// invite comes back as the series itself, so for one occurrence look up the instance at its time.
+    private func replyTarget(_ meeting: Meeting, ref: (calendarID: String, eventID: String), series: Bool, token: String) async throws -> String {
+        let master = seriesRefs[meeting.id]
+        if series { return master ?? ref.eventID }
+        guard let master, master == ref.eventID else { return ref.eventID }
+        let iso = ISO8601DateFormatter()
+        let list: GoogleEventList = try await get("\(eventsPath(ref.calendarID))/\(escape(master))/instances",
+                                                  query: ["timeMin": iso.string(from: meeting.start.addingTimeInterval(-60)), "maxResults": "5"],
+                                                  token: token)
+        guard let instance = (list.items ?? []).first(where: { $0.status != "cancelled" }) else { throw ProviderError.unsupported }
+        return instance.id
     }
 
     func setColor(_ meeting: Meeting, _ choice: EventColorChoice?) async throws {

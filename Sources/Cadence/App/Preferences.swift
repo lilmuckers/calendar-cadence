@@ -127,6 +127,8 @@ struct Preferences: Codable, Equatable {
     /// Once a day, at the start of working hours, list today's meetings with a pre-read or prep.
     var prepReviewDaily = true
     var newInviteAlert: InviteAlertStyle = .card
+    /// Replying to an invite for a repeating meeting answers the whole series (else just that one).
+    var rsvpWholeSeries = false
     /// Where clash and invite prompts show while the iPhone is on its desk display.
     var promptPlace: PromptPlace = .both
     /// Calendars whose invites also ask for an event colour.
@@ -299,6 +301,7 @@ extension Preferences {
         inviteReviewDaily = try c.decodeIfPresent(Bool.self, forKey: .inviteReviewDaily) ?? d.inviteReviewDaily
         prepReviewDaily = (try? c.decodeIfPresent(Bool.self, forKey: .prepReviewDaily)) ?? d.prepReviewDaily
         newInviteAlert = (try? c.decodeIfPresent(InviteAlertStyle.self, forKey: .newInviteAlert)) ?? d.newInviteAlert
+        rsvpWholeSeries = (try? c.decodeIfPresent(Bool.self, forKey: .rsvpWholeSeries)) ?? d.rsvpWholeSeries
         promptPlace = (try? c.decodeIfPresent(PromptPlace.self, forKey: .promptPlace)) ?? d.promptPlace
         colorPromptCalendarIDs = try c.decodeIfPresent(Set<String>.self, forKey: .colorPromptCalendarIDs) ?? d.colorPromptCalendarIDs
         drawerNotesHeight = try c.decodeIfPresent(Double.self, forKey: .drawerNotesHeight) ?? d.drawerNotesHeight
