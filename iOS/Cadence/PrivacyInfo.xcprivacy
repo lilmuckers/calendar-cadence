@@ -3,7 +3,8 @@
 <!-- Privacy manifest for the iPhone app. No tracking, and nothing is collected by us: calendar
      data goes straight from the phone to Google / Microsoft / the Mac it's paired with.
      Required-reason APIs: UserDefaults, for the app's own settings (CA92.1) and the App Group
-     the widgets read the schedule from (1C8F.1). Keep this in step with the code. -->
+     the widgets read the schedule from (1C8F.1); file timestamps, to check the age of cached
+     profile photos in the app's own container (C617.1, AvatarStore). Keep this in step with the code. -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>
@@ -21,6 +22,14 @@
 			<array>
 				<string>CA92.1</string>
 				<string>1C8F.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
 			</array>
 		</dict>
 	</array>
