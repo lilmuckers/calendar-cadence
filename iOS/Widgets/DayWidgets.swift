@@ -215,7 +215,8 @@ private struct AttachmentList: View {
 
 struct AgendaWidgetView: View {
     let entry: DayEntry
-    private static let rows = 6
+    /// Most rows first: the agenda shows as many as fit (fewer with large text).
+    private static let rowCounts = [6, 5, 4, 3, 2]
 
     var body: some View {
         if entry.offDuty {
@@ -228,26 +229,33 @@ struct AgendaWidgetView: View {
     private var content: some View {
         let all = entry.schedule?.today(at: entry.date) ?? []
         let firstLeft = all.firstIndex { $0.end > entry.date } ?? all.count
-        // From the first meeting still to finish, backed up to fill the rows with earlier ones.
-        let start = max(0, min(firstLeft, all.count - Self.rows))
-        let visible = Array(all[start..<min(all.count, start + Self.rows)])
-        let more = all.count - start - visible.count
         let left = all.count - firstLeft
 
         return VStack(alignment: .leading, spacing: 8) {
-            header(left: left)
+            header(left: left).layoutPriority(1)
             if left == 0 {
                 Spacer(minLength: 0)
                 doneBody.frame(maxWidth: .infinity)
                 Spacer(minLength: 0)
             } else {
-                VStack(spacing: 6) {
-                    ForEach(visible, id: \.id) { AgendaRow(meeting: $0, date: entry.date) }
+                ViewThatFits(in: .vertical) {
+                    ForEach(Self.rowCounts, id: \.self) { rows(all, firstLeft: firstLeft, count: $0) }
                 }
-                Spacer(minLength: 0)
-                if more > 0 {
-                    Text("+\(more) more today").font(.caption2.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
-                }
+            }
+        }
+    }
+
+    /// `count` rows from the first meeting still to finish, backed up to fill them with earlier ones,
+    /// and how many more there are after.
+    private func rows(_ all: [WidgetMeeting], firstLeft: Int, count: Int) -> some View {
+        let start = max(0, min(firstLeft, all.count - count))
+        let visible = Array(all[start..<min(all.count, start + count)])
+        let more = all.count - start - visible.count
+        return VStack(alignment: .leading, spacing: 6) {
+            ForEach(visible, id: \.id) { AgendaRow(meeting: $0, date: entry.date) }
+            Spacer(minLength: 0)
+            if more > 0 {
+                Text("+\(more) more today").font(.caption2.weight(.semibold)).foregroundStyle(.white.opacity(0.6))
             }
         }
     }
@@ -395,12 +403,16 @@ struct MeetingPrepView: View {
                     if m.hasLink, target.countdown != nil { JoinButton(meeting: m) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                Divider().overlay(.white.opacity(0.15))
-                Text("ATTACHED").font(.caption2.weight(.heavy)).kerning(1.2).foregroundStyle(m.tint)
-                AttachmentList(attachments: m.attachments ?? [], tint: m.tint, limit: 5, large: true)
-                Spacer(minLength: 0)
-                if let then = thenMeeting(after: m) {
-                    Text("Then \(then.title) at \(time(then.start))").font(.caption).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                .layoutPriority(1)
+                // A long title or large text leaves less room: fewer attachments, then no "Then …".
+                let then = thenMeeting(after: m)
+                ViewThatFits(in: .vertical) {
+                    attached(m, limit: 5, then: then)
+                    attached(m, limit: 4, then: then)
+                    attached(m, limit: 3, then: then)
+                    attached(m, limit: 3, then: nil)
+                    attached(m, limit: 2, then: nil)
+                    attached(m, limit: 1, then: nil)
                 }
             }
         } else {
@@ -410,6 +422,18 @@ struct MeetingPrepView: View {
                 Spacer(minLength: 4)
                 AttachmentList(attachments: m.attachments ?? [], tint: m.tint, limit: 3)
                     .frame(maxWidth: 140, alignment: .leading)
+            }
+        }
+    }
+
+    private func attached(_ m: WidgetMeeting, limit: Int, then: WidgetMeeting?) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Divider().overlay(.white.opacity(0.15))
+            Text("ATTACHED").font(.caption2.weight(.heavy)).kerning(1.2).foregroundStyle(m.tint)
+            AttachmentList(attachments: m.attachments ?? [], tint: m.tint, limit: limit, large: true)
+            Spacer(minLength: 0)
+            if let then {
+                Text("Then \(then.title) at \(time(then.start))").font(.caption).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
             }
         }
     }
@@ -432,11 +456,17 @@ struct MeetingPrepView: View {
         }
         if large {
             VStack(alignment: .leading, spacing: 12) {
-                moment
+                moment.layoutPriority(1)
                 if let m = upNext {
-                    Divider().overlay(.white.opacity(0.15))
-                    upNextLine(m)
-                    AttachmentList(attachments: m.attachments ?? [], tint: m.tint, limit: 4, large: true)
+                    ViewThatFits(in: .vertical) {
+                        ForEach([4, 3, 2, 1], id: \.self) { limit in
+                            VStack(alignment: .leading, spacing: 12) {
+                                Divider().overlay(.white.opacity(0.15))
+                                upNextLine(m)
+                                AttachmentList(attachments: m.attachments ?? [], tint: m.tint, limit: limit, large: true)
+                            }
+                        }
+                    }
                 }
                 Spacer(minLength: 0)
             }
