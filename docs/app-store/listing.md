@@ -110,9 +110,16 @@ nothing personal shows, and "Dim when nothing's close" off:
 4. `4-day-done.png`: the end of the working day (`-previewDesk wrap`).
 5. `5-welcome.png`: the welcome (`-previewWelcome 0`).
 6. `6-calendars.png`: where meetings come from (`-previewWelcome 1`).
+7. `7-agenda.png`: the home screen's agenda with sample meetings, scrolled to the day. Sample
+   meetings turned on at 7:00 (`-previewClock 07:00 -previewSample`), then relaunched with
+   `-previewClock 08:52`.
+8. `8-attached.png`: desk mode with the attachments drawer open on the Northwind call (people
+   briefs), at `-previewClock 12:52`: tap the desk tile, then Notes.
 
-They were taken in the evening, so the times shown are evening times. To retake them in daytime,
-use the same flags; the countdown is sharpest when the screenshot lands 0.3–0.6 s after a tick.
+1–6 were taken in the evening, so the times shown are evening times. To retake them in daytime,
+add `-previewClock HH:MM` (Debug builds only; it pretends it's that time, and pair it with
+`xcrun simctl status_bar booted override --time HH:MM`). The countdown is sharpest when the
+screenshot lands 0.3–0.6 s after a tick.
 
 Not included, because the Simulator can't show them well: the Lock Screen Live Activity and the
 widgets. Take those on an iPhone if wanted, and scale them to 1206 × 2622 to add to the same slot.
