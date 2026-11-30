@@ -20,6 +20,8 @@ struct PhonePrefs: Codable, Equatable {
     var headsUpMinutes = 5
     var wrapUpEnabled = false
     var wrapUpMinutes = 5
+    /// Wrap-up only when another meeting follows straight on (set on the Mac; there's no switch here).
+    var wrapUpOnlyBackToBack = false
 
     // Desk mode.
     /// Go to desk mode on its own while charging (e.g. on a MagSafe stand).
@@ -98,6 +100,7 @@ extension PhonePrefs {
         headsUpMinutes = v(.headsUpMinutes, d.headsUpMinutes)
         wrapUpEnabled = v(.wrapUpEnabled, d.wrapUpEnabled)
         wrapUpMinutes = v(.wrapUpMinutes, d.wrapUpMinutes)
+        wrapUpOnlyBackToBack = v(.wrapUpOnlyBackToBack, d.wrapUpOnlyBackToBack)
         deskWhenCharging = v(.deskWhenCharging, d.deskWhenCharging)
         deskDimWhenIdle = v(.deskDimWhenIdle, d.deskDimWhenIdle)
         deskMediaControls = v(.deskMediaControls, d.deskMediaControls)

@@ -84,6 +84,28 @@ public struct CompanionHello: Codable, Equatable, Sendable {
 }
 
 /// Everything the phone needs to mirror the Mac: its filtered, merged meetings and alert settings.
+/// The Mac's alert and notification settings beyond the full-screen alert's on/off and timing (which
+/// the snapshot has always carried). A paired phone uses all of them, so a meeting alerts the same way
+/// on both, and shows them read-only, as it does the Mac's working hours.
+public struct CompanionAlertSettings: Codable, Equatable, Sendable {
+    public var takeoverOnlyWithLink: Bool
+    public var headsUpEnabled: Bool
+    public var headsUpMinutes: Int
+    public var wrapUpEnabled: Bool
+    public var wrapUpMinutes: Int
+    public var wrapUpOnlyBackToBack: Bool
+
+    public init(takeoverOnlyWithLink: Bool, headsUpEnabled: Bool, headsUpMinutes: Int,
+                wrapUpEnabled: Bool, wrapUpMinutes: Int, wrapUpOnlyBackToBack: Bool) {
+        self.takeoverOnlyWithLink = takeoverOnlyWithLink
+        self.headsUpEnabled = headsUpEnabled
+        self.headsUpMinutes = headsUpMinutes
+        self.wrapUpEnabled = wrapUpEnabled
+        self.wrapUpMinutes = wrapUpMinutes
+        self.wrapUpOnlyBackToBack = wrapUpOnlyBackToBack
+    }
+}
+
 public struct CompanionSnapshot: Codable, Equatable, Sendable {
     public var macName: String
     public var generatedAt: Date
@@ -108,11 +130,14 @@ public struct CompanionSnapshot: Codable, Equatable, Sendable {
     /// Meetings that ended early on the Mac (the call stopped) → when, so the phone ends them too.
     /// Nil from older Macs.
     public var earlyEnds: [String: Date]?
+    /// The rest of the Mac's alert and notification settings; while it's set, the phone follows the
+    /// Mac's alerts entirely. Nil from older Macs.
+    public var alertSettings: CompanionAlertSettings?
 
     public init(macName: String, generatedAt: Date, meetings: [Meeting], suppressedIDs: Set<String> = [],
                 agendaOnlyIDs: Set<String>? = nil, takeoverEnabled: Bool = true, takeoverLeadSeconds: Double = 30, takeoverAutoDismissMinutes: Int? = nil,
                 enrichments: EnrichmentBook? = nil, workSchedule: WorkSchedule? = nil, joinedIDs: Set<String>? = nil,
-                notes: NotesBook? = nil, earlyEnds: [String: Date]? = nil) {
+                notes: NotesBook? = nil, earlyEnds: [String: Date]? = nil, alertSettings: CompanionAlertSettings? = nil) {
         self.macName = macName
         self.generatedAt = generatedAt
         self.meetings = meetings
@@ -126,6 +151,7 @@ public struct CompanionSnapshot: Codable, Equatable, Sendable {
         self.joinedIDs = joinedIDs
         self.notes = notes
         self.earlyEnds = earlyEnds
+        self.alertSettings = alertSettings
     }
 }
 

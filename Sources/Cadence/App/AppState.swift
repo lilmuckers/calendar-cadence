@@ -20,6 +20,12 @@ final class AppState {
             if prefs.inviteHorizon != oldValue.inviteHorizon || prefs.filters.disabledCalendarIDs != oldValue.filters.disabledCalendarIDs {
                 Task { await refreshInvites() }
             }
+            // A paired phone follows the Mac's alerts: tell it now, not at the next refresh.
+            if prefs.alertSettings != oldValue.alertSettings || prefs.takeoverOnlyWithLink != oldValue.takeoverOnlyWithLink
+                || prefs.wrapUpEnabled != oldValue.wrapUpEnabled || prefs.wrapUpMinutes != oldValue.wrapUpMinutes
+                || prefs.wrapUpOnlyBackToBack != oldValue.wrapUpOnlyBackToBack {
+                companion.pushSnapshot()
+            }
             if prefs.profileRules.firefoxContainers != oldValue.profileRules.firefoxContainers {
                 browsers.refresh(containers: prefs.profileRules.firefoxContainers)
             }
@@ -1354,7 +1360,12 @@ final class AppState {
                                  workSchedule: prefs.workSchedule,
                                  joinedIDs: joinedIDs.isEmpty ? nil : joinedIDs.filter { id in mirrored.contains { $0.id == id } },
                                  notes: notes.book.slice(for: mirrored),
-                                 earlyEnds: earlyEnds.isEmpty ? nil : earlyEnds.filter { id, _ in mirrored.contains { $0.id == id } })
+                                 earlyEnds: earlyEnds.isEmpty ? nil : earlyEnds.filter { id, _ in mirrored.contains { $0.id == id } },
+                                 alertSettings: CompanionAlertSettings(
+                                     takeoverOnlyWithLink: prefs.takeoverOnlyWithLink,
+                                     headsUpEnabled: prefs.headsUpEnabled, headsUpMinutes: prefs.headsUpMinutes,
+                                     wrapUpEnabled: prefs.wrapUpEnabled, wrapUpMinutes: prefs.wrapUpMinutes,
+                                     wrapUpOnlyBackToBack: prefs.wrapUpOnlyBackToBack))
     }
 
     /// A meeting by id, for actions coming from the phone.

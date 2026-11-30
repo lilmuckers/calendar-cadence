@@ -30,5 +30,9 @@ struct CadenceCompanionApp: App {
         .backgroundTask(.appRefresh(PhoneState.missedCheckTask)) {
             await MainActor.run { PhoneState.shared.backgroundRefresh() }
         }
+        // Now and then: refetch calendars so the widgets and notifications catch up (#102).
+        .backgroundTask(.appRefresh(PhoneState.calendarRefreshTask)) {
+            await PhoneState.shared.backgroundCalendarRefresh()
+        }
     }
 }

@@ -257,6 +257,27 @@ final class PhoneState {
     /// The paired Mac's schedule, when it sent one.
     var scheduleFromMac: WorkSchedule? { link.mac == nil ? nil : snapshot?.workSchedule }
 
+    /// The paired Mac's alert and notification settings, when it sent them (newer Macs do).
+    var alertsFromMac: CompanionAlertSettings? { link.mac == nil ? nil : snapshot?.alertSettings }
+
+    /// The alert and notification settings in effect. Paired with a Mac that sends them, the Mac's
+    /// (the same full-screen alert, heads-up and wrap-up timing on both, also while it's out of reach),
+    /// else this phone's own. Sound and whether to notify at all stay this phone's choice.
+    var alertPrefs: PhonePrefs {
+        var p = prefs
+        guard let mac = alertsFromMac, let snapshot else { return p }
+        p.takeoverEnabled = snapshot.takeoverEnabled
+        p.takeoverLeadSeconds = snapshot.takeoverLeadSeconds
+        if let minutes = snapshot.takeoverAutoDismissMinutes { p.takeoverAutoDismissMinutes = minutes }
+        p.takeoverOnlyWithLink = mac.takeoverOnlyWithLink
+        p.headsUpEnabled = mac.headsUpEnabled
+        p.headsUpMinutes = mac.headsUpMinutes
+        p.wrapUpEnabled = mac.wrapUpEnabled
+        p.wrapUpMinutes = mac.wrapUpMinutes
+        p.wrapUpOnlyBackToBack = mac.wrapUpOnlyBackToBack
+        return p
+    }
+
     #if DEBUG
     /// `-previewDesk morning|focus|break|wrap`: a schedule placed around now.
     private var previewSchedule: WorkSchedule?
@@ -372,6 +393,7 @@ final class PhoneState {
             spotify.suspend()
             link.stop()
             scheduleBackgroundWork()
+            scheduleCalendarRefresh()
             // Last chance to start a Live Activity until the app is opened again.
             updateLiveActivity(leaving: true)
         }
@@ -721,19 +743,20 @@ final class PhoneState {
     /// When an ignored alert closes itself: the auto-dismiss minutes after the start (the Mac's while
     /// connected), but never past the meeting's end. Nil = stays until acted on.
     private func autoDismissDate(for meeting: Meeting) -> Date? {
-        let minutes = link.isConnected ? snapshot?.takeoverAutoDismissMinutes ?? prefs.takeoverAutoDismissMinutes
-                                       : prefs.takeoverAutoDismissMinutes
+        let minutes = link.isConnected ? snapshot?.takeoverAutoDismissMinutes ?? alertPrefs.takeoverAutoDismissMinutes
+                                       : alertPrefs.takeoverAutoDismissMinutes
         guard minutes > 0 else { return nil }
         return min(meeting.start.addingTimeInterval(TimeInterval(minutes) * 60), max(meeting.end, meeting.start))
     }
 
     private func checkAlert() {
-        guard prefs.takeoverEnabled else { return }
+        let settings = alertPrefs
+        guard settings.takeoverEnabled else { return }
         let muted = suppressed
         let candidates = offlineMeetings.filter {
-            !MeetingPolicy.isQuiet($0, muted: muted) && (!prefs.takeoverOnlyWithLink || $0.joinLink != nil)
+            !MeetingPolicy.isQuiet($0, muted: muted) && (!settings.takeoverOnlyWithLink || $0.joinLink != nil)
         }
-        guard let due = planner.due(in: candidates, now: now, leadTime: prefs.takeoverLeadSeconds) else { return }
+        guard let due = planner.due(in: candidates, now: now, leadTime: settings.takeoverLeadSeconds) else { return }
         planner.markFired(due)
         if isActive { present(due) }
     }
@@ -1123,8 +1146,8 @@ final class PhoneState {
     func previewAlert() {
         alerting = next ?? Meeting(
             id: "preview", title: "Design Review",
-            start: Date().addingTimeInterval(prefs.takeoverLeadSeconds),
-            end: Date().addingTimeInterval(prefs.takeoverLeadSeconds + 1800),
+            start: Date().addingTimeInterval(alertPrefs.takeoverLeadSeconds),
+            end: Date().addingTimeInterval(alertPrefs.takeoverLeadSeconds + 1800),
             calendar: CalendarInfo(id: "preview", title: "Work", sourceTitle: "Preview", color: RGBAColor(red: 0.35, green: 0.45, blue: 1)),
             attendeeCount: 6,
             joinLink: MeetingLink(service: .zoom, url: URL(string: "https://zoom.us/j/123456789")!))
@@ -1148,7 +1171,7 @@ final class PhoneState {
         // Not for the sample meetings: one an hour would be a lot of notifications.
         let muted = suppressed
         notifier.reschedule(meetings: offlineMeetings.filter { !MeetingPolicy.isQuiet($0, muted: muted) && $0.calendar.id != SampleCalendar.calendarID },
-                            prefs: prefs, schedule: schedule, skipping: muted)
+                            prefs: alertPrefs, schedule: schedule, skipping: muted)
         updateLiveActivity()
         updateWidgets()
     }
@@ -1253,6 +1276,27 @@ final class PhoneState {
     func backgroundRefresh() {
         refresh()
         updateLiveActivity()
+    }
+
+    static let calendarRefreshTask = "cadence.calendar.refresh"
+    private static let calendarRefreshInterval: TimeInterval = 30 * 60
+
+    /// Asks iOS to wake the app now and then to refetch this phone's calendars, so the widgets, the
+    /// Live Activity and scheduled notifications pick up meetings added or moved since it was last
+    /// open (#102). iOS decides when, and how often from how much Cadence is used: best effort. A
+    /// Mac's meetings can't be fetched this way (the link only runs while the app is open).
+    private func scheduleCalendarRefresh() {
+        guard hasOwnSources else { return }
+        let request = BGAppRefreshTaskRequest(identifier: Self.calendarRefreshTask)
+        request.earliestBeginDate = Date().addingTimeInterval(Self.calendarRefreshInterval)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
+    /// Woken in the background (see `scheduleCalendarRefresh`): refetch, then reschedule notifications
+    /// and redraw the widgets (`refreshRemote` does both), and ask for the next wake.
+    func backgroundCalendarRefresh() async {
+        scheduleCalendarRefresh()
+        await refreshRemote()
     }
 
     /// iOS ends Live Activities after 8 hours; don't start one so early it would expire first.
