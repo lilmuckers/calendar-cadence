@@ -679,11 +679,17 @@ final class AppState {
 
     func wantsColorPrompt(_ meeting: Meeting) -> Bool { prefs.colorPromptCalendarIDs.contains(meeting.calendar.id) }
 
+    /// The once-a-day morning moment the summary, invite review and prep card share, so they arrive
+    /// together rather than one by one: when the working day starts (working hours on; nil on a day
+    /// off), else the summary time.
+    func morningTime(on day: Date) -> Date? {
+        DailyPrep.dueTime(on: day, schedule: prefs.workSchedule, fallbackMinutes: prefs.summaryTime)
+    }
+
     private func checkDailyReview() {
-        guard prefs.inviteReviewDaily, !invites.isEmpty, !prefs.workSchedule.isDayOff(now) else { return }
+        guard prefs.inviteReviewDaily, !invites.isEmpty else { return }
         let cal = Calendar.current
-        guard let at = cal.date(bySettingHour: prefs.summaryTime / 60, minute: prefs.summaryTime % 60, second: 0, of: now),
-              now >= at, now.timeIntervalSince(at) < 4 * 3600 else { return }
+        guard let at = morningTime(on: now), now >= at, now.timeIntervalSince(at) < 4 * 3600 else { return }
         let key = "review:\(Int(cal.startOfDay(for: now).timeIntervalSince1970))"
         guard UserDefaults.standard.string(forKey: "Cadence.lastInviteReview") != key else { return }
         UserDefaults.standard.set(key, forKey: "Cadence.lastInviteReview")
@@ -696,7 +702,7 @@ final class AppState {
     /// Once a day, when working hours start (or when Cadence first opens after that): what needs prep today.
     private func checkDailyPrep() {
         guard prefs.prepReviewDaily else { return }
-        let due = DailyPrep.dueTime(on: now, schedule: prefs.workSchedule, fallbackMinutes: prefs.summaryTime)
+        let due = morningTime(on: now)
         let key = "Cadence.lastPrepReview"
         let items = todaysPrep
         guard DailyPrep.shouldShow(now: now, due: due, lastShown: UserDefaults.standard.string(forKey: key), items: items) else { return }
@@ -854,9 +860,10 @@ final class AppState {
                                               schedule: schedule, now: now) {
             reminders.append(wrap)
         }
-        if prefs.summaryEnabled, canShowAgenda, lastRefresh != nil, !schedule.isDayOff(now),
+        if prefs.summaryEnabled, canShowAgenda, lastRefresh != nil, let morning = morningTime(on: now),
            let summary = ReminderPlanner.morningSummary(meetings: activeMeetings, now: now,
-                                                        hour: prefs.summaryTime / 60, minute: prefs.summaryTime % 60),
+                                                        hour: Calendar.current.component(.hour, from: morning),
+                                                        minute: Calendar.current.component(.minute, from: morning)),
            UserDefaults.standard.string(forKey: "Cadence.lastSummary") != summary.key {
             reminders.append(summary)
         }

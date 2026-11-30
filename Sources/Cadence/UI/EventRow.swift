@@ -102,13 +102,13 @@ struct EventRow: View {
         .animation(.easeOut(duration: 0.25), value: meeting.eventColor)
         .opacity(isPast && !expanded ? 0.45 : 1)
         .onHover { hovering = $0 }
+        // This meeting first (reply, join, open, notes, running late), then how it alerts, then
+        // what changes its whole calendar, in its own submenu so it isn't changed by mistake.
         .contextMenu {
             EventActionsMenu(meeting: meeting)
-            if meeting.joinLink != nil {
+            if let link = meeting.joinLink {
                 Button("Join") { state.join(meeting) }
                 JoinInMenu(meeting: meeting)
-            }
-            if let link = meeting.joinLink {
                 Button("Copy Meeting Link") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(link.url.absoluteString, forType: .string)
@@ -117,18 +117,18 @@ struct EventRow: View {
             if state.canOpenInCalendar(meeting) {
                 Button(state.openInCalendarLabel(meeting)) { state.openInCalendar(meeting) }
             }
-            CalendarLabelMenu(meeting: meeting)
             if state.hasAttachmentsOrNotes(meeting) {
                 Button("View Attachments…") { state.onShowAttachments?(meeting) }
             }
             if !meeting.isAllDay {
-                Divider()
                 NotesMenu(meeting: meeting)
-                Divider()
                 RunningLateMenu(meeting: meeting)
+                Divider()
                 ClashAlertsMenu(meeting: meeting)
                 PanelVisibilityMenu(meeting: meeting)
             }
+            Divider()
+            CalendarMenu(meeting: meeting)
         }
     }
 
@@ -164,7 +164,7 @@ struct EventRow: View {
                 Text(label.name)
                     .fontWeight(.medium)
                     .foregroundStyle(Color(label.color))
-                    .help("\(meeting.calendar.title) · right-click to change the label")
+                    .help("\(meeting.calendar.title) · right-click → “\(meeting.calendar.title)” Calendar → Label to change it")
                 if actionable || quiet || details { dot }
             }
             if actionable {
@@ -306,14 +306,6 @@ struct PanelVisibilityMenu: View {
             }
         } else {
             Button("Hide from Countdown Panel") { state.hideFromPanel(meeting, series: false) }
-        }
-        let quiet = state.isCalendarAgendaOnly(meeting.calendar.id)
-        Button(quiet ? "Alert for “\(meeting.calendar.title)” Again" : "Make “\(meeting.calendar.title)” Agenda Only") {
-            state.setCalendar(meeting.calendar.id, agendaOnly: !quiet)
-        }
-        let hidden = state.isCalendarHiddenFromAssistants(meeting.calendar.id)
-        Button(hidden ? "Share “\(meeting.calendar.title)” with Assistants" : "Hide “\(meeting.calendar.title)” from Assistants") {
-            state.setCalendar(meeting.calendar.id, hiddenFromAssistants: !hidden)
         }
     }
 }
