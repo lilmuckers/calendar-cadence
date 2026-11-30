@@ -23,24 +23,37 @@ struct MeetingLiveActivity: Widget {
             let s = context.state
             let stale = context.isStale
             return DynamicIsland {
+                // Icon left, countdown right, and the meeting with its Join button across the bottom,
+                // so nothing has to squeeze in beside the camera.
                 DynamicIslandExpandedRegion(.leading) {
-                    HStack(spacing: 6) {
-                        StateIcon(state: s, height: 20)
-                        Text(s.isMoment ? "Left" : s.gone() ? (s.showsMissed == true ? "Missed" : "Over")
-                             : s.missed() ? "Late" : s.live ? "Now" : "Next")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(s.missed() || (s.gone() && s.showsMissed == true) ? Color.missed : s.tint)
-                    }
+                    StateIcon(state: s, height: 30)
+                        .padding(.leading, 6).padding(.top, 2)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Countdown(state: s, stale: stale).font(.title3.weight(.semibold)).monospacedDigit()
-                }
-                DynamicIslandExpandedRegion(.center) {
-                    Text(s.title).font(.headline).lineLimit(1)
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(s.islandLabel(stale: stale))
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(s.missed() || (s.gone() && s.showsMissed == true) ? Color.missed : s.tint)
+                        Countdown(state: s, stale: stale)
+                            .font(.title3.weight(.semibold)).monospacedDigit()
+                            .multilineTextAlignment(.trailing)
+                            .foregroundStyle(s.missed() ? Color.missed : .white)
+                    }
+                    .lineLimit(1)
+                    .frame(maxWidth: 110, alignment: .trailing)
+                    .padding(.trailing, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    if s.hasLink, !s.gone() { JoinLink(state: s) }
-                    else if let detail = s.momentDetail { Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(s.title).font(.headline).foregroundStyle(.white).lineLimit(1)
+                            Text(s.isMoment ? (s.momentDetail ?? "") : s.islandSubtitle)
+                                .font(.caption).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                        if s.hasLink, !s.gone() { JoinLink(state: s, compact: true) }
+                    }
+                    .padding(.horizontal, 6).padding(.top, 4)
                 }
             } compactLeading: {
                 // The Mac's menu bar icon: calm, then nervous at 15 min, panicking at 5.
@@ -181,17 +194,47 @@ private struct Countdown: View {
 
 private struct JoinLink: View {
     let state: MeetingActivityAttributes.ContentState
+    /// A one-line pill, for the Dynamic Island.
+    var compact = false
 
     var body: some View {
         Link(destination: state.joinURL) {
-            VStack(spacing: 2) {
-                Image(systemName: state.serviceSymbol ?? "video.fill").font(.title3)
-                Text(state.joinsOn.map { "Join on \($0)" } ?? "Join").lineLimit(1).font(.caption.weight(.semibold))
+            if compact {
+                Label("Join", systemImage: state.serviceSymbol ?? "video.fill")
+                    .font(.subheadline.weight(.semibold)).lineLimit(1)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(state.missed() ? Color.missed : state.tint, in: Capsule())
+                    .fixedSize()
+            } else {
+                VStack(spacing: 2) {
+                    Image(systemName: state.serviceSymbol ?? "video.fill").font(.title3)
+                    Text(state.joinsOn.map { "Join on \($0)" } ?? "Join").lineLimit(1).font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(state.tint, in: RoundedRectangle(cornerRadius: 14))
             }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(state.tint, in: RoundedRectangle(cornerRadius: 14))
         }
+    }
+}
+
+private extension MeetingActivityAttributes.ContentState {
+    /// The small heading over the expanded island's countdown.
+    func islandLabel(stale: Bool) -> String {
+        if isMoment { return "LEFT" }
+        if gone() { return showsMissed == true ? "MISSED" : "OVER" }
+        if missed() { return "STARTED" }
+        if live { return "ENDS IN" }
+        return counting(stale: stale) ? "STARTS IN" : "NEXT AT"
+    }
+
+    /// "14:00–14:30 · Google Meet", or "· on AND Laptop" when it joins on a Mac.
+    var islandSubtitle: String {
+        let times = "\(start.formatted(date: .omitted, time: .shortened))–\(end.formatted(date: .omitted, time: .shortened))"
+        var parts = [times, serviceName ?? location ?? calendarTitle]
+        if let mac = joinsOn { parts.append("on \(mac)") }
+        return parts.compactMap { $0 }.joined(separator: " · ")
     }
 }
 
