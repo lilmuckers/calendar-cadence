@@ -122,8 +122,10 @@ struct CalendarMenu: View {
             Divider()
             Toggle("Agenda Only (Never Alerts)", isOn: Binding(get: { state.isCalendarAgendaOnly(id) },
                                                               set: { state.setCalendar(id, agendaOnly: $0) }))
-            Toggle("Hidden from Assistants", isOn: Binding(get: { state.isCalendarHiddenFromAssistants(id) },
-                                                          set: { state.setCalendar(id, hiddenFromAssistants: $0) }))
+            if state.prefs.mcpEnabled {
+                Toggle("Hidden from Assistants", isOn: Binding(get: { state.isCalendarHiddenFromAssistants(id) },
+                                                              set: { state.setCalendar(id, hiddenFromAssistants: $0) }))
+            }
         }
     }
 }

@@ -1241,7 +1241,8 @@ final class AppState {
 
     /// The profile `meeting` would open in, if any rule applies to the default browser's profiles.
     func profileChoice(for meeting: Meeting) -> ProfileChoice? {
-        ProfileResolver.resolve(meeting, rules: prefs.profileRules, profiles: browsers.profiles)
+        guard prefs.browserProfilesEnabled else { return nil }
+        return ProfileResolver.resolve(meeting, rules: prefs.profileRules, profiles: browsers.profiles)
     }
 
     /// Where Join would send `meeting` right now.

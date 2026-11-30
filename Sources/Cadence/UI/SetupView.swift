@@ -3,10 +3,10 @@ import CadenceCore
 import SwiftUI
 
 /// First-launch setup, also reached from Settings → General → Run Setup Again: welcome, calendars,
-/// alerts, startup and updates, done. Every choice is saved as it's made, so closing early keeps it;
+/// alerts, features, startup and updates, done. Every choice is saved as it's made, so closing early keeps it;
 /// nothing is reset when it runs again.
 struct SetupView: View {
-    enum Step: Int, CaseIterable { case welcome, calendars, alerts, startup, done }
+    enum Step: Int, CaseIterable { case welcome, calendars, alerts, features, startup, done }
 
     @Environment(AppState.self) private var state
     @State private var step: Step
@@ -27,6 +27,7 @@ struct SetupView: View {
                 case .welcome: WelcomeStep(next: { go(.calendars) })
                 case .calendars: CalendarsStep()
                 case .alerts: AlertsStep()
+                case .features: FeaturesStep()
                 case .startup: StartupStep()
                 case .done: DoneStep()
                 }
@@ -531,6 +532,44 @@ private struct StartupStep: View {
 
 // MARK: - 5 Done
 
+/// "How much Cadence?": the essentials or everything, then fine-tune (#142).
+private struct FeaturesStep: View {
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        let level = FeatureLevel.matching(state.prefs.features)
+        VStack(alignment: .leading, spacing: 14) {
+            StepTitle(title: "How much Cadence?",
+                      detail: "Start simple or switch everything on. Change it any time in Settings → General → Features.")
+            VStack(spacing: 8) {
+                OptionCard(symbol: "bell", title: "Just the essentials",
+                           detail: "Your calendars, the agenda in the menu bar, and alerts before meetings.",
+                           selected: level == .essentials) { state.prefs.apply(.essentials) }
+                OptionCard(symbol: "square.grid.2x2", title: "Everything",
+                           detail: "Adds working hours, running-late messages, the iPhone companion, browser profiles and AI assistants.",
+                           selected: level == .everything) { state.prefs.apply(.everything) }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(level == nil ? "Your mix" : "Or pick and choose")
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                ForEach(CadenceFeature.allCases) { feature in
+                    Toggle(isOn: Binding(get: { state.prefs.has(feature) }, set: { state.prefs.set(feature, on: $0) })) {
+                        HStack(spacing: 8) {
+                            Image(systemName: feature.symbol).frame(width: 18).foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(feature.label).font(.system(size: 12, weight: .medium, design: .rounded))
+                                Text(feature.detail).font(.system(size: 11, design: .rounded)).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .toggleStyle(.checkbox)
+                }
+            }
+        }
+        .padding(22)
+    }
+}
+
 private struct DoneStep: View {
     @Environment(AppState.self) private var state
 
@@ -605,6 +644,11 @@ private struct ExtraRow: View {
     let tab: SettingsTab
 
     var body: some View {
+        // Only for features that are on; the rest wait in Settings → General → Features.
+        if tab.feature.map(state.prefs.has) ?? true { row }
+    }
+
+    private var row: some View {
         Button {
             state.settingsTab = tab
             NSApp.activate(ignoringOtherApps: true)

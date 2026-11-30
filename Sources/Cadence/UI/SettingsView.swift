@@ -5,6 +5,18 @@ import SwiftUI
 /// The tabs of Settings, so other windows (setup's "When you're ready" rows) can open one.
 enum SettingsTab: Hashable {
     case general, accounts, calendars, filters, alerts, messages, work, phone, browser, assistants
+
+    /// The optional feature this tab is for: hidden while that's off (Settings → General → Features).
+    var feature: CadenceFeature? {
+        switch self {
+        case .messages: .runningLate
+        case .work: .workingHours
+        case .phone: .iPhone
+        case .browser: .browserProfiles
+        case .assistants: .assistants
+        default: nil
+        }
+    }
 }
 
 struct SettingsView: View {
@@ -20,13 +32,48 @@ struct SettingsView: View {
             CalendarsTab().tabItem { Label("Calendars", systemImage: "calendar") }.tag(SettingsTab.calendars)
             FiltersTab().tabItem { Label("Filters", systemImage: "line.3.horizontal.decrease.circle") }.tag(SettingsTab.filters)
             AlertsTab().tabItem { Label("Alerts", systemImage: "bell.badge") }.tag(SettingsTab.alerts)
-            MessagesTab().tabItem { Label("Messages", systemImage: "paperplane") }.tag(SettingsTab.messages)
-            WorkTab().tabItem { Label("Work", systemImage: "briefcase") }.tag(SettingsTab.work)
-            PhoneTab().tabItem { Label("iPhone", systemImage: "iphone") }.tag(SettingsTab.phone)
-            BrowserTab().tabItem { Label("Browser", systemImage: "globe") }.tag(SettingsTab.browser)
-            AssistantsTab().tabItem { Label("Assistants", systemImage: "sparkles") }.tag(SettingsTab.assistants)
+            // The optional features' tabs show while the feature is on, and stay while open so
+            // switching it off inside the tab doesn't pull the tab away.
+            if shows(.messages) { MessagesTab().tabItem { Label("Messages", systemImage: "paperplane") }.tag(SettingsTab.messages) }
+            if shows(.work) { WorkTab().tabItem { Label("Work", systemImage: "briefcase") }.tag(SettingsTab.work) }
+            if shows(.phone) { PhoneTab().tabItem { Label("iPhone", systemImage: "iphone") }.tag(SettingsTab.phone) }
+            if shows(.browser) { BrowserTab().tabItem { Label("Browser", systemImage: "globe") }.tag(SettingsTab.browser) }
+            if shows(.assistants) { AssistantsTab().tabItem { Label("Assistants", systemImage: "sparkles") }.tag(SettingsTab.assistants) }
         }
         .frame(width: 680, height: 560)
+    }
+
+    private func shows(_ tab: SettingsTab) -> Bool {
+        guard let feature = tab.feature else { return true }
+        return state.prefs.has(feature) || state.settingsTab == tab
+    }
+}
+
+/// Settings → General → Features: the optional parts of Cadence, each with its tab (#142).
+private struct FeaturesSection: View {
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        Section {
+            ForEach(CadenceFeature.allCases) { feature in
+                Toggle(isOn: Binding(get: { state.prefs.has(feature) }, set: { state.prefs.set(feature, on: $0) })) {
+                    Label { Text(feature.label); Text(feature.detail) } icon: { Image(systemName: feature.symbol) }
+                }
+            }
+        } header: {
+            HStack {
+                Text("Features")
+                Spacer()
+                Button("Essentials Only") { state.prefs.apply(.essentials) }
+                    .disabled(state.prefs.features == FeatureLevel.essentials.features)
+                Button("Everything") { state.prefs.apply(.everything) }
+                    .disabled(state.prefs.features == FeatureLevel.everything.features)
+            }
+            .controlSize(.small)
+        } footer: {
+            Text("Calendars, the agenda and alerts are always on. Each feature here has its own tab while it's on; turn one off to hide it and its settings.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
     }
 }
 
@@ -90,8 +137,10 @@ struct CalendarsTab: View {
                 legendRow("paintpalette", "Ask for a colour when you reply to an invite on this calendar")
                 legendRow("note.text", "Take notes in the drawer for meetings on this calendar")
                 legendRow("bell.slash", "Agenda only: events still show, but never alert, remind, clash or count as your current or next meeting")
-                legendRow("sparkles", "Hide from assistants: AI assistants connected over MCP can't see this calendar or its events")
-                if state.browsers.supportsProfiles {
+                if state.prefs.mcpEnabled {
+                    legendRow("sparkles", "Hide from assistants: AI assistants connected over MCP can't see this calendar or its events")
+                }
+                if state.prefs.browserProfilesEnabled && state.browsers.supportsProfiles {
                     legendRow("globe", "Open this calendar's meeting links in a different \(state.browsers.defaultBrowserName) profile")
                 }
             } header: {
@@ -102,7 +151,7 @@ struct CalendarsTab: View {
             }
             ForEach(grouped, id: \.0) { source, calendars in
                 Section {
-                    if state.browsers.supportsProfiles {
+                    if state.prefs.browserProfilesEnabled && state.browsers.supportsProfiles {
                         accountProfileRow(source)
                     }
                     ForEach(calendars) { cal in
@@ -142,17 +191,19 @@ struct CalendarsTab: View {
                                 .buttonStyle(.plain)
                                 .help(quiet ? "Agenda only: shown in the agenda, but no alerts, reminders, clashes or assistant events. Click to turn alerts back on."
                                             : "Make agenda only: keep it in the agenda, but leave it out of alerts, reminders, clashes and automations")
-                                let unshared = state.isCalendarHiddenFromAssistants(cal.id)
-                                Button {
-                                    state.setCalendar(cal.id, hiddenFromAssistants: !unshared)
-                                } label: {
-                                    Image(systemName: unshared ? "lock.fill" : "sparkles")
-                                        .foregroundStyle(unshared ? Color.purple : Color.secondary)
+                                if state.prefs.mcpEnabled {
+                                    let unshared = state.isCalendarHiddenFromAssistants(cal.id)
+                                    Button {
+                                        state.setCalendar(cal.id, hiddenFromAssistants: !unshared)
+                                    } label: {
+                                        Image(systemName: unshared ? "lock.fill" : "sparkles")
+                                            .foregroundStyle(unshared ? Color.purple : Color.secondary)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help(unshared ? "Hidden from assistants: connected AI assistants can't see this calendar or its events. Click to share it again."
+                                                   : "Hide from assistants: keep this calendar and its events away from AI assistants connected over MCP")
                                 }
-                                .buttonStyle(.plain)
-                                .help(unshared ? "Hidden from assistants: connected AI assistants can't see this calendar or its events. Click to share it again."
-                                               : "Hide from assistants: keep this calendar and its events away from AI assistants connected over MCP")
-                                if state.browsers.supportsProfiles {
+                                if state.prefs.browserProfilesEnabled && state.browsers.supportsProfiles {
                                     calendarProfileMenu(cal.id)
                                 }
                             }
@@ -517,6 +568,7 @@ private struct GeneralTab: View {
     var body: some View {
         @Bindable var state = state
         Form {
+            FeaturesSection()
             Section("Countdown panel") {
                 Toggle("Show floating countdown", isOn: $state.prefs.showPanel)
                 Group {

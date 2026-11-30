@@ -9,7 +9,7 @@ struct JoinInMenu: View {
 
     var body: some View {
         let store = state.browsers
-        if store.supportsProfiles, meeting.joinLink != nil {
+        if state.prefs.browserProfilesEnabled, store.supportsProfiles, meeting.joinLink != nil {
             let choice = state.profileChoice(for: meeting)
             Menu("Join in") {
                 if let choice {
