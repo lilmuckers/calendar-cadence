@@ -16,14 +16,14 @@ struct MeetingSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Theme.range(meeting)).font(.subheadline.weight(.semibold)).foregroundStyle(meeting.tint)
                     Text(Theme.detail(meeting)).font(.caption).foregroundStyle(.secondary)
-                    if !attached.isEmpty, !state.canEditEnrichments {
+                    if !attached.isEmpty, !state.canEditEnrichments(for: meeting) {
                         Text("Connect to your Mac to tick things off.").font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 if !attached.isEmpty {
                     EnrichmentPanel(meeting: meeting, enrichments: attached,
                                     state: { state.enrichmentState($0, meeting) }, now: state.now,
-                                    interactive: state.canEditEnrichments, sourcesStyle: .indicator) { action in
+                                    interactive: state.canEditEnrichments(for: meeting), sourcesStyle: .indicator) { action in
                         state.applyEnrichment(action, meetingID: meeting.id)
                     }
                     .frame(maxHeight: .infinity, alignment: .top)
