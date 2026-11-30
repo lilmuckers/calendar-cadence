@@ -95,11 +95,14 @@ calendar,countdown,meeting,agenda,desk,clock,standby,reminder,alert,join,video,c
 
 > Welcome to Cadence for iPhone.
 
-## Screenshots (6.9")
+## Screenshots
 
-Ready to upload, in this order, from [`screenshots/`](screenshots/). Taken in the iPhone 18 Pro Max
-Simulator at App Store Connect's 6.9" size (1320 × 2868 portrait, 2868 × 1320 landscape), with the
-Debug `-preview…` flags so nothing personal shows, and "Dim when nothing's close" off:
+Uploaded 2026-11-30, in this order, to **iPhone with Dynamic Island (medium display)**: App Store
+Connect's one required iPhone slot now, used for every iPhone size. It takes 6.1"/6.3" sizes
+(1206 × 2622 or 1179 × 2556), so the uploads are [`screenshots-6.3/`](screenshots-6.3/): the
+originals in [`screenshots/`](screenshots/) (1320 × 2868, iPhone 18 Pro Max Simulator) scaled down,
+which keeps the proportions to within 0.1%. They were taken with the Debug `-preview…` flags so
+nothing personal shows, and "Dim when nothing's close" off:
 
 1. `1-desk.png`: desk mode, focus time before the next meeting (`-previewDesk focus`).
 2. `2-alert.png`: the full-screen alert (Settings → Alerts & Notifications → Preview Alert).
@@ -112,7 +115,7 @@ They were taken in the evening, so the times shown are evening times. To retake 
 use the same flags; the countdown is sharpest when the screenshot lands 0.3–0.6 s after a tick.
 
 Not included, because the Simulator can't show them well: the Lock Screen Live Activity and the
-widgets. Take those on a 6.9" iPhone (Pro Max) if wanted; other sizes go in their own slot.
+widgets. Take those on an iPhone if wanted, and scale them to 1206 × 2622 to add to the same slot.
 
 ## App Review information
 
