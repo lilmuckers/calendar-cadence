@@ -25,7 +25,24 @@ final class PhoneState {
         }
     }
 
-    private(set) var now = Date()
+    private(set) var now = PhoneState.clock()
+
+    /// The time the app goes by. `-previewClock 10:05` (Debug only) pretends it's that time today, so
+    /// screenshots can show a working day whatever the time really is.
+    static func clock() -> Date { Date().addingTimeInterval(clockOffset) }
+
+    private static let clockOffset: TimeInterval = {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-previewClock"), args.indices.contains(i + 1) else { return 0 }
+        let parts = args[i + 1].split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2, let target = Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: Date())
+        else { return 0 }
+        return target.timeIntervalSinceNow
+        #else
+        return 0
+        #endif
+    }()
     private(set) var calendars: [CalendarInfo] = []
     /// This phone's own merged, filtered meetings.
     private(set) var ownMeetings: [Meeting] = []
@@ -86,6 +103,8 @@ final class PhoneState {
     private(set) var icsProviders: [ICSProvider] = []
     /// "Try with sample meetings", while it's on.
     private(set) var sample: SampleCalendar?
+    /// The sample meetings' example attachments, ticked on the phone (there's no Mac to send them to).
+    var sampleBook = EnrichmentBook()
     @ObservationIgnored private var providers: [CalendarProvider] {
         [eventKit] + googleProviders + microsoftProviders + icsProviders + (sample.map { [$0] } ?? [])
     }
@@ -434,13 +453,18 @@ final class PhoneState {
 
     // MARK: - Sample meetings & first sources
 
-    func setSample(_ on: Bool) { prefs.sampleCalendarSince = on ? Date() : nil }
+    func setSample(_ on: Bool) { prefs.sampleCalendarSince = on ? Self.clock() : nil }
 
     private func syncSample() {
         if let since = prefs.sampleCalendarSince {
-            if sample?.since != since { sample = SampleCalendar(since: since) }
+            if sample?.since != since {
+                let s = SampleCalendar(since: since)
+                sample = s
+                sampleBook = s.book
+            }
         } else {
             sample = nil
+            sampleBook = EnrichmentBook()
         }
         refresh()
     }
@@ -636,7 +660,7 @@ final class PhoneState {
     // MARK: - Tick & alerts
 
     private func tick() {
-        now = Date()
+        now = Self.clock()
         if let last = lastRefresh, now.timeIntervalSince(last) > 300 { refresh() }
         if isActive, let last = lastRemoteRefresh, now.timeIntervalSince(last) > 600 { Task { await refreshRemote() } }
         // Connected: the Mac sends alerts. Standalone: plan our own.
@@ -1073,8 +1097,8 @@ final class PhoneState {
     func loadPreviewPrompts() {
         func m(_ id: String, _ title: String, _ inMin: Double, _ len: Double, _ c: RGBAColor) -> Meeting {
             let cal = CalendarInfo(id: "preview-\(id)", title: "Work", sourceTitle: "Preview", color: c)
-            return Meeting(id: id, title: title, start: Date().addingTimeInterval(inMin * 60),
-                           end: Date().addingTimeInterval((inMin + len) * 60), calendar: cal,
+            return Meeting(id: id, title: title, start: Self.clock().addingTimeInterval(inMin * 60),
+                           end: Self.clock().addingTimeInterval((inMin + len) * 60), calendar: cal,
                            organizer: "Alex Organiser", attendeeCount: 4, participation: .pending)
         }
         let purple = RGBAColor(red: 0.5, green: 0.47, blue: 0.87)
@@ -1097,13 +1121,13 @@ final class PhoneState {
     func loadPreviewDesk(_ kind: String) {
         func m(_ id: String, _ title: String, _ inMin: Double, _ len: Double, link: Bool = false) -> Meeting {
             let cal = CalendarInfo(id: "preview-desk", title: "Work", sourceTitle: "Preview", color: RGBAColor(red: 0.35, green: 0.45, blue: 1))
-            return Meeting(id: "desk-\(id)", title: title, start: Date().addingTimeInterval(inMin * 60),
-                           end: Date().addingTimeInterval((inMin + len) * 60), calendar: cal,
+            return Meeting(id: "desk-\(id)", title: title, start: Self.clock().addingTimeInterval(inMin * 60),
+                           end: Self.clock().addingTimeInterval((inMin + len) * 60), calendar: cal,
                            joinLink: link ? MeetingLink(service: .zoom, url: URL(string: "https://example.com/cadence-preview")!) : nil)
         }
         func schedule(start: Double, end: Double, breakFrom: Double? = nil, breakTo: Double? = nil) -> WorkSchedule {
             // Minutes from now, as today's minutes after midnight (kept within the day).
-            let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
+            let c = Calendar.current.dateComponents([.hour, .minute], from: Self.clock())
             let nowMin = Double((c.hour ?? 0) * 60 + (c.minute ?? 0))
             func clamp(_ v: Double) -> Int { Int(min(24 * 60 - 1, max(0, nowMin + v))) }
             let days = (1...7).map { _ in WorkDay(enabled: true, start: clamp(start), end: clamp(end)) }
@@ -1146,8 +1170,8 @@ final class PhoneState {
     func previewAlert() {
         alerting = next ?? Meeting(
             id: "preview", title: "Design Review",
-            start: Date().addingTimeInterval(alertPrefs.takeoverLeadSeconds),
-            end: Date().addingTimeInterval(alertPrefs.takeoverLeadSeconds + 1800),
+            start: Self.clock().addingTimeInterval(alertPrefs.takeoverLeadSeconds),
+            end: Self.clock().addingTimeInterval(alertPrefs.takeoverLeadSeconds + 1800),
             calendar: CalendarInfo(id: "preview", title: "Work", sourceTitle: "Preview", color: RGBAColor(red: 0.35, green: 0.45, blue: 1)),
             attendeeCount: 6,
             joinLink: MeetingLink(service: .zoom, url: URL(string: "https://zoom.us/j/123456789")!))
@@ -1155,7 +1179,7 @@ final class PhoneState {
 
     /// Settings → Alerts → Preview meltdown: a demo meeting that's nearly three minutes late.
     func previewLateAlert(lateBy: TimeInterval = 172) {
-        let start = Date().addingTimeInterval(-lateBy)
+        let start = Self.clock().addingTimeInterval(-lateBy)
         alerting = Meeting(
             id: "preview-late", title: "Design Review",
             start: start, end: start.addingTimeInterval(1800),

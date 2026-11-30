@@ -415,7 +415,7 @@ private struct DeskNotes: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.enrichments(for: meeting).isEmpty ? "NOTES"
-                         : state.canEditEnrichments ? "ATTACHED" : "ATTACHED · CONNECT TO YOUR MAC TO TICK")
+                         : state.canEditEnrichments(for: meeting) ? "ATTACHED" : "ATTACHED · CONNECT TO YOUR MAC TO TICK")
                         .font(.caption2.weight(.heavy)).kerning(1.2).foregroundStyle(meeting.tint)
                     Text(meeting.title).font(.headline).lineLimit(1)
                 }
@@ -431,7 +431,7 @@ private struct DeskNotes: View {
             if !attached.isEmpty {
                 EnrichmentPanel(meeting: meeting, enrichments: attached,
                                 state: { state.enrichmentState($0, meeting) }, now: state.now,
-                                interactive: state.canEditEnrichments, sourcesStyle: .indicator) { action in
+                                interactive: state.canEditEnrichments(for: meeting), sourcesStyle: .indicator) { action in
                     state.applyEnrichment(action, meetingID: meeting.id)
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
