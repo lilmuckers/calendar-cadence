@@ -80,8 +80,8 @@ standard verification covers both apps. If Google holds up the Chat scopes, the 
   `Local.xcconfig` and as a GitHub repository variable for `release.yml`.
 - [x] **APIs**: Google Calendar API and Google Chat API on, Gmail API off. Chat API → Configuration:
   name, icon and description filled in.
-- [ ] **Data access**: `openid`, `email`, `profile`, `.../auth/calendar.calendarlist.readonly`,
-  `.../auth/calendar.calendars.readonly` (added 2026-11-23 for colour label names: still to add in the console),
+- [x] **Data access** (verified with these): `openid`, `email`, `profile`, `.../auth/calendar.calendarlist.readonly`,
+  `.../auth/calendar.calendars.readonly` (added 2026-11-23 for colour label names),
   `.../auth/calendar.events`, `.../auth/chat.spaces.readonly`, `.../auth/chat.spaces.create`,
   `.../auth/chat.messages.create`. Nothing else, and no `gmail.send`. One line of justification each.
 - [x] Google Search Console: verify `patrick-mckinley.com` with the account that owns the project.
@@ -96,7 +96,7 @@ standard verification covers both apps. If Google holds up the Chat scopes, the 
 - [x] Audience → **Publish app**, then Verification Center → **Submit for verification**. Start early:
   until it's verified, sign-in shows an "unverified app" warning and stops at 100 users.
   Submitted 2026-11-23.
-- [ ] Google verification passed.
+- [x] Google verification passed (2026-11-30).
 
 ### 3. Microsoft
 - [x] entra.microsoft.com → App registrations → the Mac's registration (or a new one, with
@@ -129,6 +129,7 @@ standard verification covers both apps. If Google holds up the Chat scopes, the 
   4. [ ] Check the consent screen now shows the blue *verified* badge.
 
 ### 4. Review notes and video
+Draft notes to paste are in [`docs/app-store/listing.md`](../app-store/listing.md#app-review-information).
 - [ ] Tell the reviewer about **Try with sample meetings** (on the welcome's second page, the empty
   home screen, and Settings → Calendars): the quickest way to see everything, no account needed.
   An alert comes up two minutes after turning it on.
@@ -147,6 +148,8 @@ standard verification covers both apps. If Google holds up the Chat scopes, the 
   - A test Google account with a few meetings in its calendar, if Google sign-in is to be tried.
 
 ### 5. App Store Connect listing
+Name, subtitle, description, keywords, URLs, privacy answers and a screenshot plan are drafted in
+[`docs/app-store/listing.md`](../app-store/listing.md).
 - [ ] **EU trader status (Digital Services Act): non-trader.** Free app, no monetisation, so declare
   yourself a non-trader in App Store Connect → Business before submitting; your address and phone
   then aren't shown on the store page.
@@ -189,4 +192,4 @@ under the repo's Settings → Secrets and variables → Actions:
 - [x] Run the **Release** workflow to upload to TestFlight. Test on your own phone, then external
   TestFlight (its beta review is a cheap dry run for App Review).
 - [ ] In App Store Connect, pick that build for the version and **Submit for Review**.
-- [ ] Submit once Google verification has passed.
+- [x] Google verification has passed (2026-11-30), so nothing outside App Store Connect blocks submitting.
