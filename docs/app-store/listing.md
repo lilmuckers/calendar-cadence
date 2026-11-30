@@ -95,21 +95,34 @@ calendar,countdown,meeting,agenda,desk,clock,standby,reminder,alert,join,video,c
 
 > Welcome to Cadence for iPhone.
 
-## Screenshots (6.9", 1320 × 2868 portrait / 2868 × 1320 landscape)
+## Screenshots
 
-Take them in the iPhone 18 Pro Max Simulator with the Debug launch flags, so nothing personal shows:
+Uploaded 2026-11-30, in this order, to **iPhone with Dynamic Island (medium display)**: App Store
+Connect's one required iPhone slot now, used for every iPhone size. It takes 6.1"/6.3" sizes
+(1206 × 2622 or 1179 × 2556), so the uploads are [`screenshots-6.3/`](screenshots-6.3/): the
+originals in [`screenshots/`](screenshots/) (1320 × 2868, iPhone 18 Pro Max Simulator) scaled down,
+which keeps the proportions to within 0.1%. They were taken with the Debug `-preview…` flags so
+nothing personal shows, and "Dim when nothing's close" off:
 
-1. Desk display, portrait, a meeting coming up: `-previewDesk long` (or `-previewSample` and open desk mode).
-2. Desk display, landscape, with music: `-previewMedia spotify`.
-3. The full-screen alert: Settings → Alerts → Preview.
-4. Working day: `-previewDesk focus` (headphones on) or `-previewDesk wrap`.
-5. Home screen with sample meetings and the desk tile: `-previewSample`.
-6. Welcome, "Where are your meetings?": `-previewWelcome 1`.
-7. Live Activity and widgets: Lock Screen with the Live Activity running, and a Home Screen page with
-   the widgets (sample meetings on, so they have something to show).
+1. `1-desk.png`: desk mode, focus time before the next meeting (`-previewDesk focus`).
+2. `2-alert.png`: the full-screen alert (Settings → Alerts & Notifications → Preview Alert).
+3. `3-landscape.png`: landscape desk mode with music (`-previewDesk focus -previewMedia spotify`).
+4. `4-day-done.png`: the end of the working day (`-previewDesk wrap`).
+5. `5-welcome.png`: the welcome (`-previewWelcome 0`).
+6. `6-calendars.png`: where meetings come from (`-previewWelcome 1`).
+7. `7-agenda.png`: the home screen's agenda with sample meetings, scrolled to the day. Sample
+   meetings turned on at 7:00 (`-previewClock 07:00 -previewSample`), then relaunched with
+   `-previewClock 08:52`.
+8. `8-attached.png`: desk mode with the attachments drawer open on the Northwind call (people
+   briefs), at `-previewClock 12:52`: tap the desk tile, then Notes.
 
-Optional: a short caption on each ("Your next meeting, always in view", "Join in one tap", "Never
-miss the start", "Follows your working day", "Every calendar, once").
+1–6 were taken in the evening, so the times shown are evening times. To retake them in daytime,
+add `-previewClock HH:MM` (Debug builds only; it pretends it's that time, and pair it with
+`xcrun simctl status_bar booted override --time HH:MM`). The countdown is sharpest when the
+screenshot lands 0.3–0.6 s after a tick.
+
+Not included, because the Simulator can't show them well: the Lock Screen Live Activity and the
+widgets. Take those on an iPhone if wanted, and scale them to 1206 × 2622 to add to the same slot.
 
 ## App Review information
 
