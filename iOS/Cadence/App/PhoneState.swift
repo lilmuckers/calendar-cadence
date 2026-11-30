@@ -875,6 +875,7 @@ final class PhoneState {
 
     private func markJoined(_ meeting: Meeting) {
         let now = Date()
+        guard ActivityPlanner.countsAsJoin(meeting, at: now) else { return }
         joinedHere = joinedHere.filter { $0.value > now }
         for id in Set([meeting.id] + agenda.copies(of: meeting).map(\.meeting.id)) { joinedHere[id] = meeting.end }
         if let data = try? JSONEncoder().encode(joinedHere) { UserDefaults.standard.set(data, forKey: Self.joinedKey) }

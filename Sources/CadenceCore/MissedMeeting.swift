@@ -45,6 +45,16 @@ public enum ActivityPlanner {
     /// Tracked as missed or joined: only meetings you join with a link.
     public static func tracksJoin(_ meeting: Meeting) -> Bool { meeting.joinLink != nil }
 
+    /// How early before the start opening a meeting's link counts as joining it.
+    public static let joinLead: TimeInterval = 15 * 60
+
+    /// Whether opening `meeting` at `now` counts as joining it: from `joinLead` before the start
+    /// until it ends. Opening the link earlier (to check it, or by accident) doesn't, so the meeting
+    /// stays on the Live Activity.
+    public static func countsAsJoin(_ meeting: Meeting, at now: Date) -> Bool {
+        now >= meeting.start.addingTimeInterval(-joinLead) && now < meeting.end
+    }
+
     public static func focus(meetings: [Meeting], now: Date, isHidden: (Meeting) -> Bool,
                              hasJoined: (Meeting) -> Bool, linger: MissedMeetingLinger) -> Focus? {
         let gone: (Meeting) -> Bool = { m in
