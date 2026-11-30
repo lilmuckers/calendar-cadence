@@ -65,4 +65,34 @@ struct MissedMeetingTests {
         let data = try JSONEncoder().encode(snap)
         #expect(try JSONDecoder().decode(CompanionSnapshot.self, from: data).joinedIDs == ["a"])
     }
+
+    // Issue #102: the day's first meeting, opened at 07:30 (from the morning summary), dropped off the
+    // Live Activity for the rest of the morning. Only a join near the start counts.
+    @Test func onlyAJoinNearTheStartCounts() {
+        let nine = m("nine", at: 90, for: 60)
+        #expect(!ActivityPlanner.countsAsJoin(nine, at: now))                               // 90 min early
+        #expect(!ActivityPlanner.countsAsJoin(nine, at: nine.start.addingTimeInterval(-16 * 60)))
+        #expect(ActivityPlanner.countsAsJoin(nine, at: nine.start.addingTimeInterval(-15 * 60)))
+        #expect(ActivityPlanner.countsAsJoin(nine, at: nine.start))
+        #expect(ActivityPlanner.countsAsJoin(nine, at: nine.end.addingTimeInterval(-1)))
+        #expect(!ActivityPlanner.countsAsJoin(nine, at: nine.end))
+    }
+
+    @Test func clashingMorningWithTheFirstMeetingNotJoinedShowsTheFirst() {
+        // 09:00–10:00 and 09:30–10:00 (muted by the clash choice), then 10:00–11:00, seen at 07:33.
+        let nine = m("nine", at: -27, for: 60), half = m("half", at: 3, for: 30), ten = m("ten", at: 33, for: 60)
+        let at = now.addingTimeInterval(-87 * 60)
+        let f = ActivityPlanner.focus(meetings: [nine, half, ten], now: at, isHidden: { $0.id == "half" },
+                                      hasJoined: { _ in false }, linger: .fiveMinutes)
+        #expect(f?.meeting.id == "nine")
+    }
+
+    @Test func tappingTheActivityJoinsOnlyDuringTheMeeting() {
+        let nine = m("nine", at: 90, for: 60)
+        #expect(!ActivityPlanner.tapJoins(nine, at: now))
+        #expect(!ActivityPlanner.tapJoins(nine, at: nine.start.addingTimeInterval(-1)))
+        #expect(ActivityPlanner.tapJoins(nine, at: nine.start))
+        #expect(ActivityPlanner.tapJoins(nine, at: nine.end.addingTimeInterval(-1)))
+        #expect(!ActivityPlanner.tapJoins(nine, at: nine.end))
+    }
 }

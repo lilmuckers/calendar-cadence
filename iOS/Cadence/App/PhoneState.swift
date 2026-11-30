@@ -875,6 +875,7 @@ final class PhoneState {
 
     private func markJoined(_ meeting: Meeting) {
         let now = Date()
+        guard ActivityPlanner.countsAsJoin(meeting, at: now) else { return }
         joinedHere = joinedHere.filter { $0.value > now }
         for id in Set([meeting.id] + agenda.copies(of: meeting).map(\.meeting.id)) { joinedHere[id] = meeting.end }
         if let data = try? JSONEncoder().encode(joinedHere) { UserDefaults.standard.set(data, forKey: Self.joinedKey) }
@@ -897,6 +898,17 @@ final class PhoneState {
             }
             guard let meeting = meeting(id: id) else { return }
             join(meeting)
+        }
+    }
+
+    /// The Live Activity itself was tapped: join while the meeting is on, else just show it.
+    func tapActivity(id: String) {
+        Task {
+            for _ in 0..<20 where !link.isConnected && !link.links.isEmpty && link.status != .unpaired {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard let meeting = meeting(id: id) else { return }
+            if ActivityPlanner.tapJoins(meeting, at: Date()) { join(meeting) } else { openedMeetingID = id }
         }
     }
 
@@ -1338,8 +1350,9 @@ final class PhoneState {
             return true
         }
         if url.scheme == "cadence-companion", url.host == "join",
-           let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value {
-            join(id: id)
+           let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+           let id = items.first(where: { $0.name == "id" })?.value {
+            if items.contains(where: { $0.name == "tap" }) { tapActivity(id: id) } else { join(id: id) }
             return true
         }
         if url.scheme == "cadence-companion", url.host == "meeting",

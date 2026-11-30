@@ -61,7 +61,9 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             content.body = message.body
             content.sound = .default
             content.interruptionLevel = .timeSensitive
-            content.userInfo = ["meetingID": reminder.joinTarget.id]
+            // A note about the day (morning summary, breaks, day wrap) has nothing to join: no meeting
+            // id, so clicking it doesn't open the day's first meeting and mark it joined.
+            if !reminder.isAboutTheDay { content.userInfo = ["meetingID": reminder.joinTarget.id] }
             if reminder.joinTarget.joinLink != nil, !reminder.isAboutTheDay { content.categoryIdentifier = Self.category }
             if reminder.isAboutTheDay { content.interruptionLevel = .active }
             try? await center.add(UNNotificationRequest(identifier: reminder.key, content: content, trigger: nil))

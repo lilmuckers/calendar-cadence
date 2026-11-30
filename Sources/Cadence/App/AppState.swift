@@ -1238,7 +1238,7 @@ final class AppState {
     @ObservationIgnored var onMeetingEndedEarly: ((Meeting) -> Void)?
 
     private func markJoined(_ meeting: Meeting) {
-        guard !joinedIDs.contains(meeting.id) else { return }
+        guard !joinedIDs.contains(meeting.id), ActivityPlanner.countsAsJoin(meeting, at: Date()) else { return }
         let cutoff = Calendar.current.startOfDay(for: Date())
         joinedIDs = joinedIDs.filter { id in allMeetings.contains { $0.id == id && $0.end > cutoff } }
         joinedIDs.insert(meeting.id)
