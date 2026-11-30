@@ -210,7 +210,7 @@ final class PhoneState {
     }
 
     #if DEBUG
-    /// `-previewDesk done|long`: a canned agenda for checking the desk layout.
+    /// `-previewDesk done|long|hero`: a canned agenda for checking the desk layout (hero: App Store art).
     private var previewMeetings: [Meeting]?
     #endif
 
@@ -1119,11 +1119,12 @@ final class PhoneState {
     /// `-previewDesk done`: today's meetings are all over. `-previewDesk long`: a meeting with a very
     /// long title coming up, with a join link, and a couple more after it.
     func loadPreviewDesk(_ kind: String) {
-        func m(_ id: String, _ title: String, _ inMin: Double, _ len: Double, link: Bool = false) -> Meeting {
+        func m(_ id: String, _ title: String, _ inMin: Double, _ len: Double, link: Bool = false,
+               service: MeetingService = .zoom) -> Meeting {
             let cal = CalendarInfo(id: "preview-desk", title: "Work", sourceTitle: "Preview", color: RGBAColor(red: 0.35, green: 0.45, blue: 1))
             return Meeting(id: "desk-\(id)", title: title, start: Self.clock().addingTimeInterval(inMin * 60),
                            end: Self.clock().addingTimeInterval((inMin + len) * 60), calendar: cal,
-                           joinLink: link ? MeetingLink(service: .zoom, url: URL(string: "https://example.com/cadence-preview")!) : nil)
+                           joinLink: link ? MeetingLink(service: service, url: URL(string: "https://example.com/cadence-preview")!) : nil)
         }
         func schedule(start: Double, end: Double, breakFrom: Double? = nil, breakTo: Double? = nil) -> WorkSchedule {
             // Minutes from now, as today's minutes after midnight (kept within the day).
@@ -1137,6 +1138,10 @@ final class PhoneState {
         switch kind {
         case "done":
             previewMeetings = [m("a", "Standup", -120, 15), m("b", "Design Review", -60, 30)]
+        case "hero":
+            // App Store art: a short title, no other company's name (FaceTime is Apple's own).
+            previewMeetings = [m("a", "Design Review", 4.5, 30, link: true, service: .faceTime),
+                               m("b", "1:1 with Sam", 60, 30), m("c", "Team Lunch", 150, 60)]
         case "morning":
             previewSchedule = schedule(start: 40, end: 520)
             previewMeetings = [m("a", "Standup", 55, 15, link: true), m("b", "Design Review", 180, 30)]
