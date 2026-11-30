@@ -176,6 +176,8 @@ struct Preferences: Codable, Equatable {
     var companionEscalation: CompanionEscalation = .thirtySeconds
     /// Which browser profile opens which meeting (default browser only).
     var profileRules = ProfileRules()
+    /// Use `profileRules` at all; off, every link opens in the default browser as it is.
+    var browserProfilesEnabled = true
     /// Music/Spotify here show on the phone's desk display, with play, pause and skip.
     var shareMediaWithPhone = true
     /// Media remote control: while the phone shows its desk display, the Mac's media keys (volume,
@@ -222,6 +224,33 @@ struct Preferences: Codable, Equatable {
             headsUpEnabled = newValue.headsUpEnabled
             headsUpMinutes = newValue.headsUpMinutes
         }
+    }
+
+    /// Whether an optional feature is on (#142). Each maps to the switch that already ran it.
+    func has(_ feature: CadenceFeature) -> Bool {
+        switch feature {
+        case .workingHours: workSchedule.enabled
+        case .runningLate: lateMessages.enabled
+        case .iPhone: companionEnabled
+        case .browserProfiles: browserProfilesEnabled
+        case .assistants: mcpEnabled
+        }
+    }
+
+    mutating func set(_ feature: CadenceFeature, on: Bool) {
+        switch feature {
+        case .workingHours: workSchedule.enabled = on
+        case .runningLate: lateMessages.enabled = on
+        case .iPhone: companionEnabled = on
+        case .browserProfiles: browserProfilesEnabled = on
+        case .assistants: mcpEnabled = on
+        }
+    }
+
+    var features: Set<CadenceFeature> { Set(CadenceFeature.allCases.filter(has)) }
+
+    mutating func apply(_ level: FeatureLevel) {
+        for f in CadenceFeature.allCases { set(f, on: level.features.contains(f)) }
     }
 
     private static let key = "Cadence.preferences.v1"
@@ -330,6 +359,7 @@ extension Preferences {
         companionTakeover = (try? c.decodeIfPresent(CompanionTakeoverMode.self, forKey: .companionTakeover)) ?? d.companionTakeover
         companionEscalation = (try? c.decodeIfPresent(CompanionEscalation.self, forKey: .companionEscalation)) ?? d.companionEscalation
         profileRules = (try? c.decodeIfPresent(ProfileRules.self, forKey: .profileRules)) ?? d.profileRules
+        browserProfilesEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .browserProfilesEnabled)) ?? d.browserProfilesEnabled
         shareMediaWithPhone = try c.decodeIfPresent(Bool.self, forKey: .shareMediaWithPhone) ?? d.shareMediaWithPhone
         mediaRemoteControl = try c.decodeIfPresent(Bool.self, forKey: .mediaRemoteControl) ?? d.mediaRemoteControl
         mediaRemotePauseLimitEnabled = try c.decodeIfPresent(Bool.self, forKey: .mediaRemotePauseLimitEnabled) ?? d.mediaRemotePauseLimitEnabled
