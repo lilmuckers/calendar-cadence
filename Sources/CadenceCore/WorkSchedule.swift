@@ -120,6 +120,12 @@ public struct WorkSchedule: Codable, Equatable, Hashable, Sendable {
         return DateInterval(start: Self.at(wd.start, midnight, calendar), end: Self.at(wd.end, midnight, calendar))
     }
 
+    /// Working hours are on and `date` isn't a working day: the once-a-day prompts (summary, invite
+    /// review, prep, day wrap) stay quiet.
+    public func isDayOff(_ date: Date, calendar: Calendar = .current) -> Bool {
+        enabled && hours(on: date, calendar: calendar) == nil
+    }
+
     /// The breaks on `date` (working days only), in time order.
     public func breaks(on date: Date, calendar: Calendar = .current) -> [(WorkBreak, DateInterval)] {
         let weekday = calendar.component(.weekday, from: date)

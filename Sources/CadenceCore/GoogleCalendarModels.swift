@@ -104,6 +104,7 @@ public struct GoogleEvent: Decodable, Sendable {
     public var eventLabelId: String?
     public var recurringEventId: String?
     public var recurrence: [String]?
+    public var htmlLink: String?
 }
 
 public enum GoogleMapper {
@@ -206,7 +207,8 @@ public enum GoogleMapper {
             availability: e.transparency == "transparent" ? .free : (participation == .tentative ? .tentative : .busy),
             joinLink: link,
             eventColor: e.eventLabelId.flatMap { $0.isEmpty ? nil : labels[$0] } ?? eventColor(id: e.colorId),
-            recurs: e.recurringEventId != nil || e.recurrence?.isEmpty == false
+            recurs: e.recurringEventId != nil || e.recurrence?.isEmpty == false,
+            webLink: e.htmlLink.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
         )
     }
 }

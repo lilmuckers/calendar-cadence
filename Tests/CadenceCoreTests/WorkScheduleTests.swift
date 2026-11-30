@@ -199,3 +199,19 @@ struct DayWrapTests {
         #expect(a.key != c.key)
     }
 }
+
+@Suite("Days off")
+struct DaysOffTests {
+    @Test func dayOffOnlyWhenScheduleIsOnAndDayDisabled() {
+        var schedule = WorkSchedule()
+        let cal = Calendar(identifier: .gregorian)
+        // 2026-11-29 is a Sunday, 2026-11-30 a Monday.
+        let sunday = cal.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 9))!
+        let monday = cal.date(from: DateComponents(year: 2026, month: 11, day: 30, hour: 9))!
+        schedule.enabled = false
+        #expect(!schedule.isDayOff(sunday, calendar: cal))
+        schedule.enabled = true
+        #expect(schedule.isDayOff(sunday, calendar: cal))
+        #expect(!schedule.isDayOff(monday, calendar: cal))
+    }
+}

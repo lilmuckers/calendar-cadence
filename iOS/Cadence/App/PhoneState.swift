@@ -108,7 +108,12 @@ final class PhoneState {
     /// Rebuilds `agenda` and `snapshot` from the saved snapshots and which Macs are connected.
     private func rebuildAgenda() {
         let pool = link.isConnected ? link.connected : link.links
-        let sources = pool.compactMap { l in snapshots[l.mac.id].map { MacAgenda(macID: l.mac.id, snapshot: $0) } }
+        var sources = pool.compactMap { l in snapshots[l.mac.id].map { MacAgenda(macID: l.mac.id, snapshot: $0) } }
+        // Offline, a Mac that's been asleep for days doesn't bring back its old agenda (#111).
+        if !link.isConnected {
+            let fresh = Set(OfflineAgenda.freshSnapshots(sources.map(\.snapshot.generatedAt)))
+            sources = sources.indices.filter(fresh.contains).map { sources[$0] }
+        }
         let merged = MultiMacAgenda(agendas: sources)
         agenda = merged
         snapshot = sources.first.map { first in
@@ -126,8 +131,14 @@ final class PhoneState {
         }
     }
 
+    @ObservationIgnored private var wasConnected = false
+
     /// The Macs changed (connected, dropped, paired, unpaired or reordered).
     private func linksChanged() {
+        // Lost the last Mac: this phone's own calendars take over, so bring them up to date. While
+        // connected nothing refetches them.
+        if wasConnected && !link.isConnected && isActive { Task { await refreshRemote() } }
+        wasConnected = link.isConnected
         let paired = Set(link.macs.map(\.id))
         if snapshots.keys.contains(where: { !paired.contains($0) }) {
             snapshots = snapshots.filter { paired.contains($0.key) }
@@ -164,11 +175,19 @@ final class PhoneState {
         return offlineMeetings
     }
 
-    /// The Mac's last snapshot plus this phone's own meetings, duplicates merged.
+    /// The Mac's last snapshot plus this phone's own meetings, duplicates merged. Where the phone's own
+    /// copy is older than the Mac's, the Mac's wins for calendars both have (`OfflineAgenda`).
     private var offlineMeetings: [Meeting] {
-        guard let cached = macCopy, !cached.isEmpty else { return ownMeetings }
-        guard !ownMeetings.isEmpty else { return cached }
-        return MeetingDeduplicator.dedupe((cached + ownMeetings).sorted { ($0.start, $0.end, $0.title) < ($1.start, $1.end, $1.title) })
+        guard let cached = macCopy, let snapshot else { return ownMeetings }
+        return OfflineAgenda.merge(mac: cached, macDate: snapshot.generatedAt, own: ownMeetings, ownDate: ownFetchedAt)
+    }
+
+    /// How fresh `ownMeetings` is: when Google, Microsoft and ICS were last fetched (if there are any),
+    /// and when they and the phone's own calendars were last read.
+    private var ownFetchedAt: Date? {
+        guard let lastRefresh else { return nil }
+        let hasRemote = !googleProviders.isEmpty || !microsoftProviders.isEmpty || !icsProviders.isEmpty
+        return hasRemote ? min(lastRefresh, lastRemoteRefresh ?? .distantPast) : lastRefresh
     }
 
     #if DEBUG
@@ -189,10 +208,12 @@ final class PhoneState {
     var hasRealSource: Bool { hasOwnSources || !link.links.isEmpty }
     /// Showing the made-up sample meetings.
     var usingSample: Bool { sample != nil }
-    /// Meetings muted by a clash choice or an agenda-only calendar on the Mac (still honoured from the
-    /// saved copy), plus this phone's own agenda-only calendars.
+    /// Meetings that never alert or count down: muted by a clash choice or an agenda-only calendar on
+    /// the Mac (still honoured from the saved copy), this phone's own agenda-only calendars, and
+    /// anything declined or cancelled (`MeetingPolicy`, the same rule the Mac uses).
     private var suppressed: Set<String> {
-        (link.mac == nil ? [] : snapshot?.suppressedIDs ?? []).union(ownAgendaOnlyIDs)
+        let muted = (link.mac == nil ? [] : snapshot?.suppressedIDs ?? []).union(ownAgendaOnlyIDs)
+        return MeetingPolicy.quietIDs(in: meetings, muted: muted)
     }
     /// Ids in `ownMeetings` that come only from this phone's agenda-only calendars.
     private var ownAgendaOnlyIDs: Set<String> = []
@@ -204,8 +225,8 @@ final class PhoneState {
         return meetings.filter { !$0.isAllDay && $0.end > start && $0.start < end }
     }
 
-    var current: [Meeting] { meetings.filter { !$0.isAllDay && $0.isInProgress(at: now) && !isAgendaOnly($0) } }
-    var next: Meeting? { meetings.first { !$0.isAllDay && $0.start > now && !isAgendaOnly($0) } }
+    var current: [Meeting] { MeetingPolicy.current(in: meetings, now: now, muted: suppressed) }
+    var next: Meeting? { MeetingPolicy.next(in: meetings, now: now, muted: suppressed) }
 
     /// On an agenda-only calendar (here or on the Mac): shown, but never alerts.
     func isAgendaOnly(_ m: Meeting) -> Bool {
@@ -708,8 +729,9 @@ final class PhoneState {
 
     private func checkAlert() {
         guard prefs.takeoverEnabled else { return }
+        let muted = suppressed
         let candidates = offlineMeetings.filter {
-            !suppressed.contains($0.id) && (!prefs.takeoverOnlyWithLink || $0.joinLink != nil)
+            !MeetingPolicy.isQuiet($0, muted: muted) && (!prefs.takeoverOnlyWithLink || $0.joinLink != nil)
         }
         guard let due = planner.due(in: candidates, now: now, leadTime: prefs.takeoverLeadSeconds) else { return }
         planner.markFired(due)
@@ -1124,8 +1146,9 @@ final class PhoneState {
     /// Notifications and the Live Activity keep working while the app is suspended.
     private func scheduleBackgroundWork() {
         // Not for the sample meetings: one an hour would be a lot of notifications.
-        notifier.reschedule(meetings: offlineMeetings.filter { !suppressed.contains($0.id) && $0.calendar.id != SampleCalendar.calendarID }, prefs: prefs,
-                            schedule: schedule, skipping: suppressed)
+        let muted = suppressed
+        notifier.reschedule(meetings: offlineMeetings.filter { !MeetingPolicy.isQuiet($0, muted: muted) && $0.calendar.id != SampleCalendar.calendarID },
+                            prefs: prefs, schedule: schedule, skipping: muted)
         updateLiveActivity()
         updateWidgets()
     }
