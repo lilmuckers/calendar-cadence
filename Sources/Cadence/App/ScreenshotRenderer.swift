@@ -13,6 +13,15 @@ enum ScreenshotRenderer {
         state.persistPrefs = false
         state.demoMode = true
         state.prefs.takeoverLeadSeconds = 30
+        // These follow the user's own settings otherwise: "grow as the meeting gets closer" or a
+        // smaller saved style draws the wrong layout in each panel shot, and their working hours
+        // and breaks change the clashes and the day card.
+        let defaults = Preferences()
+        state.prefs.workSchedule = defaults.workSchedule
+        state.prefs.panelStyle = defaults.panelStyle
+        state.prefs.panelGrow = defaults.panelGrow
+        state.prefs.panelWithinMinutes = defaults.panelWithinMinutes
+        state.prefs.panelShowDuringMeetings = defaults.panelShowDuringMeetings
 
         let demo = Demo()
         func at(_ h: Int, _ m: Int, _ s: Int = 0) -> Date { demo.day.addingTimeInterval(Double(h * 3600 + m * 60 + s)) }
