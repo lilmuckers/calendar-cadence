@@ -63,7 +63,7 @@ struct MeetingLiveActivity: Widget {
                     StateIcon(state: s, height: 15)
                 }
             }
-            .widgetURL(s.isMoment ? URL(string: "cadence-companion://open") : s.joinURL)
+            .widgetURL(s.isMoment ? URL(string: "cadence-companion://open") : s.tapURL)
             .keylineTint(s.tint)
         }
     }

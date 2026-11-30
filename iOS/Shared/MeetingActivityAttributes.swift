@@ -81,5 +81,8 @@ struct MeetingActivityAttributes: ActivityAttributes {
 
         /// Opens Cadence and joins (on the Mac when connected, else on the phone).
         var joinURL: URL { URL(string: "cadence-companion://join?id=\(meetingID.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")")! }
+        /// Tapping the activity itself (not its Join button): joins only while the meeting is on,
+        /// else opens it in the app (see `ActivityPlanner.tapJoins`).
+        var tapURL: URL { URL(string: joinURL.absoluteString + "&tap=1")! }
     }
 }

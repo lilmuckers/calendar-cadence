@@ -55,6 +55,13 @@ public enum ActivityPlanner {
         now >= meeting.start.addingTimeInterval(-joinLead) && now < meeting.end
     }
 
+    /// Whether tapping the Live Activity (or Dynamic Island) itself joins `meeting`: only during
+    /// its time slot. Before it starts the tap opens the meeting in the app instead, so an
+    /// accidental tap doesn't open the call early. The activity's Join button always joins.
+    public static func tapJoins(_ meeting: Meeting, at now: Date) -> Bool {
+        meeting.start <= now && now < meeting.end
+    }
+
     public static func focus(meetings: [Meeting], now: Date, isHidden: (Meeting) -> Bool,
                              hasJoined: (Meeting) -> Bool, linger: MissedMeetingLinger) -> Focus? {
         let gone: (Meeting) -> Bool = { m in

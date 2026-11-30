@@ -901,6 +901,17 @@ final class PhoneState {
         }
     }
 
+    /// The Live Activity itself was tapped: join while the meeting is on, else just show it.
+    func tapActivity(id: String) {
+        Task {
+            for _ in 0..<20 where !link.isConnected && !link.links.isEmpty && link.status != .unpaired {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard let meeting = meeting(id: id) else { return }
+            if ActivityPlanner.tapJoins(meeting, at: Date()) { join(meeting) } else { openedMeetingID = id }
+        }
+    }
+
     func meeting(id: String) -> Meeting? {
         meetings.first { $0.id == id } ?? ownMeetings.first { $0.id == id } ?? agenda.meeting(id: id)
             ?? link.macs.lazy.compactMap { [snapshots] in snapshots[$0.id]?.meetings.first { $0.id == id } }.first
@@ -1339,8 +1350,9 @@ final class PhoneState {
             return true
         }
         if url.scheme == "cadence-companion", url.host == "join",
-           let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value {
-            join(id: id)
+           let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+           let id = items.first(where: { $0.name == "id" })?.value {
+            if items.contains(where: { $0.name == "tap" }) { tapActivity(id: id) } else { join(id: id) }
             return true
         }
         if url.scheme == "cadence-companion", url.host == "meeting",

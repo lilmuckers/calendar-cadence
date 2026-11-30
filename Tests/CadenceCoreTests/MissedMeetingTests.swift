@@ -86,4 +86,13 @@ struct MissedMeetingTests {
                                       hasJoined: { _ in false }, linger: .fiveMinutes)
         #expect(f?.meeting.id == "nine")
     }
+
+    @Test func tappingTheActivityJoinsOnlyDuringTheMeeting() {
+        let nine = m("nine", at: 90, for: 60)
+        #expect(!ActivityPlanner.tapJoins(nine, at: now))
+        #expect(!ActivityPlanner.tapJoins(nine, at: nine.start.addingTimeInterval(-1)))
+        #expect(ActivityPlanner.tapJoins(nine, at: nine.start))
+        #expect(ActivityPlanner.tapJoins(nine, at: nine.end.addingTimeInterval(-1)))
+        #expect(!ActivityPlanner.tapJoins(nine, at: nine.end))
+    }
 }
