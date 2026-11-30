@@ -1,5 +1,35 @@
 [
  {
+  "tag": "v1.0.0",
+  "name": "Cadence 1.0.0",
+  "url": "https://github.com/lilmuckers/calendar-cadence/releases/tag/v1.0.0",
+  "date": "2026-11-30T23:12:43Z",
+  "pre": false,
+  "body": "## Cadence 1.0.0\n\n_Released 2026-11-30 · major release_\n\n> [!NOTE]\n> Signed with a Developer ID and notarized by Apple.\n\n## What's Changed\n\n### 🖥️ Mac app\n#### ✨ New features\n* Paired iPhone uses the Mac's alert and notification settings; calendars refresh in the background by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/154\n* Tidier meeting menu; morning summary, RSVP and prep cards arrive together by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/155\n* Choose whether replying to a repeating meeting answers that one or the whole series by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/156\n* Show only the features you use: just the essentials, everything, or your own mix by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/157\n#### 🐛 Fixes and improvements\n* Declined and muted meetings stay quiet; fix panel crash and stale offline agenda by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/152\n\n### 📱 iPhone app\n#### ✨ New features\n* Paired iPhone uses the Mac's alert and notification settings; calendars refresh in the background by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/154\n* Sample meetings come with example attachments by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/159\n#### 🐛 Fixes and improvements\n* Fit the large widgets to their content by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/148\n* Declare file timestamp access in the iPhone privacy manifest by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/151\n* Declined and muted meetings stay quiet; fix panel crash and stale offline agenda by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/152\n* App Store header and search results art by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/160\n\n### 📝 Docs\n#### 🐛 Fixes and improvements\n* Declare file timestamp access in the iPhone privacy manifest by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/151\n* Declined and muted meetings stay quiet; fix panel crash and stale offline agenda by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/152\n* App Store header and search results art by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/160\n\n**Full Changelog**: https://github.com/lilmuckers/calendar-cadence/compare/v0.10.0...v1.0.0\n\n## 📥 Install\n\n1. Download **Cadence-1.0.0.dmg** below.\n2. Open it and drag **Cadence** into **Applications**.\n3. Launch Cadence from Applications and allow calendar access when asked.\n\nRequires macOS 14 or later on Apple Silicon.\n\n<details>\n<summary>Downloads and checksums</summary>\n\n| File | What it is |\n|---|---|\n| `Cadence-1.0.0.dmg` | Disk image, drag to Applications |\n| `Cadence-1.0.0.zip` | The same app, zipped (for scripted installs) |\n| `SHA256SUMS.txt` | Checksums for both |\n\n```text\nea2a095a6c0a280984374e0cc862b59e9ddf10040e12e01d0d1f911004f3cdf6  Cadence-1.0.0.dmg\n768676f039aad4bd0291e1952eef53fa0845cf78cb3f9198494f33ce31e9d2f7  Cadence-1.0.0.zip\n```\n\nCheck a download with `shasum -a 256 -c SHA256SUMS.txt`.\n</details>\n",
+  "assets": [
+   {
+    "name": "Cadence-1.0.0.dmg",
+    "size": 7312888,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v1.0.0/Cadence-1.0.0.dmg"
+   },
+   {
+    "name": "Cadence-1.0.0.zip",
+    "size": 5208055,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v1.0.0/Cadence-1.0.0.zip"
+   },
+   {
+    "name": "Cadence.dmg",
+    "size": 7312888,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v1.0.0/Cadence.dmg"
+   },
+   {
+    "name": "SHA256SUMS.txt",
+    "size": 168,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v1.0.0/SHA256SUMS.txt"
+   }
+  ]
+ },
+ {
   "tag": "v0.10.0",
   "name": "Cadence 0.10.0",
   "url": "https://github.com/lilmuckers/calendar-cadence/releases/tag/v0.10.0",
