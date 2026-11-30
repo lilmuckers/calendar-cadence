@@ -500,7 +500,7 @@ final class AppState {
     }
 
     private func rebuildInvites(announce: Bool) {
-        let enabled = rawInvites.filter { isCalendarEnabled($0.calendar.id) && !answered.contains($0.seriesID) }
+        let enabled = rawInvites.filter { isCalendarEnabled($0.calendar.id) && !answered.contains($0.seriesID) && !answered.contains($0.id) }
             .map(applyLocalColor)
         let merged = InvitePlanner.merge(enabled) { [unowned self] in canRespond($0) }
         invites = InvitePlanner.pending(merged, now: Date(), horizon: prefs.inviteHorizon)
@@ -570,11 +570,13 @@ final class AppState {
             openInCalendar(meeting)
             return
         }
-        try await track(meeting.id) { try await provider.respond(target, reply) }
+        // Settings → Alerts → Invitations: the whole series, or (the default) just this one.
+        let series = prefs.rsvpWholeSeries && meeting.recurs
+        try await track(meeting.id) { try await provider.respond(target, reply, series: series) }
         onInviteAnswered?(meeting.id)
-        answered.insert(meeting.seriesID)
+        answered.insert(series ? meeting.seriesID : meeting.id)
         allMeetings = allMeetings.map { m in
-            guard m.seriesID == meeting.seriesID || MeetingDeduplicator.isSameMeeting(m, meeting) else { return m }
+            guard (series && m.seriesID == meeting.seriesID) || m.id == meeting.id || MeetingDeduplicator.isSameMeeting(m, meeting) else { return m }
             var m = m
             m.participation = reply.participation
             return m

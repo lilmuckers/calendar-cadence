@@ -19,7 +19,8 @@ protocol CalendarProvider: AnyObject {
     func fetchInvites(until: Date?) async -> [Meeting]
     /// Whether this source can send an RSVP for `meeting` itself.
     func canRespond(_ meeting: Meeting) -> Bool
-    func respond(_ meeting: Meeting, _ reply: RSVP) async throws
+    /// Replies to this occurrence of `meeting`, or with `series` (and a repeating meeting) to the whole series.
+    func respond(_ meeting: Meeting, _ reply: RSVP, series: Bool) async throws
     /// Whether this source can decline `meeting` with a note the organizer sees.
     func canDeclineWithNote(_ meeting: Meeting) -> Bool
     /// Declines this occurrence of `meeting` (not the whole series) and sends `note` to the organizer.
@@ -76,7 +77,7 @@ extension CalendarProvider {
     func refreshRemote() async {}
     func fetchInvites(until: Date?) async -> [Meeting] { [] }
     func canRespond(_ meeting: Meeting) -> Bool { false }
-    func respond(_ meeting: Meeting, _ reply: RSVP) async throws { throw ProviderError.unsupported }
+    func respond(_ meeting: Meeting, _ reply: RSVP, series: Bool) async throws { throw ProviderError.unsupported }
     func canDeclineWithNote(_ meeting: Meeting) -> Bool { false }
     func declineWithNote(_ meeting: Meeting, note: String) async throws { throw ProviderError.unsupported }
     func canSetColor(_ meeting: Meeting) -> Bool { false }

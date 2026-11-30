@@ -461,6 +461,10 @@ private struct AlertsTab: View {
                 Picker("When a new invite arrives", selection: $state.prefs.newInviteAlert) {
                     ForEach(InviteAlertStyle.allCases) { Text($0.label).tag($0) }
                 }
+                Picker("Replying to a repeating meeting", selection: $state.prefs.rsvpWholeSeries) {
+                    Text("Answers that one only").tag(false)
+                    Text("Answers the whole series").tag(true)
+                }
                 LabeledContent("Waiting for a reply") {
                     HStack {
                         Text("\(state.invites.count)").foregroundStyle(.secondary)
