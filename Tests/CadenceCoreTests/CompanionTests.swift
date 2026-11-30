@@ -254,3 +254,21 @@ struct CompanionKeyTests {
         #expect(clash.declinable == nil)
     }
 }
+
+@Suite("Companion alert settings")
+struct CompanionAlertSettingsTests {
+    @Test func snapshotCarriesTheMacsAlertSettings() throws {
+        let settings = CompanionAlertSettings(takeoverOnlyWithLink: true, headsUpEnabled: false, headsUpMinutes: 3,
+                                              wrapUpEnabled: true, wrapUpMinutes: 7, wrapUpOnlyBackToBack: true)
+        let snap = CompanionSnapshot(macName: "Mac", generatedAt: Date(timeIntervalSince1970: 1_800_000_000), meetings: [],
+                                     alertSettings: settings)
+        let back = try JSONDecoder().decode(CompanionSnapshot.self, from: JSONEncoder().encode(snap))
+        #expect(back.alertSettings == settings)
+    }
+
+    @Test func olderMacsSendNone() throws {
+        let json = #"{"macName":"Mac","generatedAt":0,"meetings":[],"suppressedIDs":[],"takeoverEnabled":true,"takeoverLeadSeconds":30}"#
+        let snap = try JSONDecoder().decode(CompanionSnapshot.self, from: Data(json.utf8))
+        #expect(snap.alertSettings == nil)
+    }
+}

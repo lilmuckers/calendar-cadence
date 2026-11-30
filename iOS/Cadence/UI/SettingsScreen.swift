@@ -18,7 +18,7 @@ struct SettingsScreen: View {
                     }
                     NavigationLink { AlertsScreen(close: dismiss) } label: {
                         row("Alerts & Notifications", icon: "bell.badge.fill", tint: .orange,
-                            value: state.prefs.takeoverEnabled ? nil : "Off")
+                            value: state.alertsFromMac != nil ? "From Mac" : state.prefs.takeoverEnabled ? nil : "Off")
                     }
                     NavigationLink { WorkHoursScreen() } label: {
                         row("Working Hours & Breaks", icon: "briefcase.fill", tint: .brown,
@@ -326,8 +326,57 @@ private struct AlertsScreen: View {
     let close: DismissAction
 
     var body: some View {
+        if let mac = state.alertsFromMac {
+            fromMac(mac)
+        } else {
+            own
+        }
+    }
+
+    private func lead(_ seconds: Double) -> String {
+        seconds == 0 ? "At start" : seconds < 60 ? "\(Int(seconds)) seconds before" : "\(Int(seconds) / 60) min before"
+    }
+
+    /// Paired with a Mac that sends its settings: those, read-only, plus what stays this phone's own.
+    private func fromMac(_ mac: CompanionAlertSettings) -> some View {
         @Bindable var state = state
-        Form {
+        let p = state.alertPrefs
+        return Form {
+            Section {
+                Text("Set on \(state.link.mac?.displayName ?? "your Mac") in Settings → Alerts, so a meeting alerts the same way on both. This iPhone keeps using them while the Mac's out of reach. Unpair to set your own.")
+                    .foregroundStyle(.secondary)
+            }
+            Section("Full-screen alert") {
+                LabeledContent("Full-screen alert", value: p.takeoverEnabled ? lead(p.takeoverLeadSeconds) : "Off")
+                if p.takeoverEnabled {
+                    LabeledContent("Only meetings with a join link", value: p.takeoverOnlyWithLink ? "On" : "Off")
+                    LabeledContent("If ignored, close after", value: p.takeoverAutoDismissMinutes == 0 ? "Never" : "\(p.takeoverAutoDismissMinutes) min")
+                    Toggle("Sound on this iPhone", isOn: $state.prefs.alertSound)
+                }
+            }
+            Section {
+                Button("Preview Alert") { close(); state.previewAlert() }
+                Button("Preview Meltdown") { close(); state.previewLateAlert() }
+            }
+            Section {
+                Toggle("Notify me on this iPhone", isOn: $state.prefs.backgroundNotifications)
+                if state.prefs.backgroundNotifications {
+                    LabeledContent("Heads-up", value: p.headsUpEnabled ? "\(p.headsUpMinutes) min before the start" : "Off")
+                    LabeledContent("Wrap-up", value: p.wrapUpEnabled
+                                   ? "\(p.wrapUpMinutes) min before the end" + (p.wrapUpOnlyBackToBack ? ", back-to-back only" : "")
+                                   : "Off")
+                }
+            } header: { Text("When Cadence isn't open") } footer: {
+                Text("Scheduled ahead, so they arrive with Cadence closed: the full-screen alert as a notification, plus the heads-up and wrap-up.")
+            }
+        }
+        .navigationTitle("Alerts & Notifications")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var own: some View {
+        @Bindable var state = state
+        return Form {
             Section {
                 Toggle("Full-screen alert", isOn: $state.prefs.takeoverEnabled)
                 Group {

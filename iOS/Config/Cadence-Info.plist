@@ -61,10 +61,12 @@
 	</array>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
-	<!-- A background refresh to take down a missed meeting's Live Activity once its time is up. -->
+	<!-- Background refreshes: take down a missed meeting's Live Activity once its time is up, and
+	     refetch calendars now and then so widgets and notifications stay current. -->
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>cadence.liveactivity.missed-check</string>
+		<string>cadence.calendar.refresh</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

@@ -54,7 +54,8 @@ final class PhoneNotifier: NSObject, UNUserNotificationCenterDelegate {
             if prefs.headsUpEnabled { reminders += ReminderPlanner.headsUps(for: upcoming, minutes: prefs.headsUpMinutes) }
             if prefs.wrapUpEnabled {
                 let timed = meetings.filter { !$0.isAllDay && $0.end > now && $0.participation != .declined }
-                reminders += ReminderPlanner.wrapUps(live: timed, all: meetings, minutes: prefs.wrapUpMinutes, onlyBackToBack: false)
+                reminders += ReminderPlanner.wrapUps(live: timed, all: meetings, minutes: prefs.wrapUpMinutes,
+                                                     onlyBackToBack: prefs.wrapUpOnlyBackToBack)
             }
             let d = schedule.defences
             if schedule.enabled && (d.breakNudge || d.overrunWarning) {
