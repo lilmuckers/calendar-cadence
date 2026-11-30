@@ -114,7 +114,9 @@ struct EventRow: View {
                     NSPasteboard.general.setString(link.url.absoluteString, forType: .string)
                 }
             }
-            Button("Show in Calendar") { state.openInCalendar(meeting) }
+            if state.canOpenInCalendar(meeting) {
+                Button(state.openInCalendarLabel(meeting)) { state.openInCalendar(meeting) }
+            }
             CalendarLabelMenu(meeting: meeting)
             if state.hasAttachmentsOrNotes(meeting) {
                 Button("View Attachments…") { state.onShowAttachments?(meeting) }

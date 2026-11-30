@@ -83,39 +83,57 @@ final class CountdownPanelController: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Bumped by each resize, so a fade that finishes after a newer resize leaves it alone.
+    private var resizeGeneration = 0
+
     /// Change size while keeping the corner nearest the screen corner fixed, so a panel
     /// parked top-right grows down and left.
+    ///
+    /// The frame is never animated: animating an `NSWindow` frame while its SwiftUI content swaps
+    /// (the "Meeting over?" prompt turning back into the mini countdown) can send AppKit into an
+    /// endless Update Constraints loop, which it ends with an exception (#150). Instead a visible
+    /// panel fades out, jumps to the new size on the next run-loop turn, outside any layout pass,
+    /// and fades back in.
     private func resize(to style: PanelStyle, animated: Bool) {
         guard style != shownStyle else { return }
         shownStyle = style
-        let size = style.size
-        var f = panel.frame
-        let v = (panel.screen ?? NSScreen.main)?.visibleFrame ?? f
-        let anchorRight = f.midX > v.midX
-        let anchorTop = f.midY > v.midY
-        let newX = anchorRight ? f.maxX - size.width : f.minX
-        let newY = anchorTop ? f.maxY - size.height : f.minY
-        f = NSRect(x: newX, y: newY, width: size.width, height: size.height)
-        panel.delegate = nil
-        let restore: @Sendable () -> Void = { [weak self] in
+        resizeGeneration += 1
+        guard animated else { applyFrame(for: style); return }
+        let generation = resizeGeneration
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.12
+            panel.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.panel.delegate = self
-                    UserDefaults.standard.set(NSStringFromPoint(self.panel.frame.origin), forKey: Self.originKey)
+                    guard let self, generation == self.resizeGeneration else { return }
+                    self.applyFrame(for: self.shownStyle)
+                    guard self.panel.isVisible else { return }
+                    NSAnimationContext.runAnimationGroup { ctx in
+                        ctx.duration = 0.18
+                        self.panel.animator().alphaValue = 1
+                    }
                 }
             }
-        }
-        if animated {
-            NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = 0.3
-                ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                panel.animator().setFrame(f, display: true)
-            }, completionHandler: restore)
-        } else {
-            panel.setFrame(f, display: true)
-            restore()
-        }
+        })
+    }
+
+    /// Sets the panel to `style`'s size at once, anchored to its nearest screen corner and kept on screen.
+    private func applyFrame(for style: PanelStyle) {
+        let size = style.size
+        let old = panel.frame
+        let v = (panel.screen ?? NSScreen.main)?.visibleFrame ?? old
+        let anchorRight = old.midX > v.midX
+        let anchorTop = old.midY > v.midY
+        var f = NSRect(x: anchorRight ? old.maxX - size.width : old.minX,
+                       y: anchorTop ? old.maxY - size.height : old.minY,
+                       width: size.width, height: size.height)
+        f.origin.x = min(max(f.origin.x, v.minX), v.maxX - f.width)
+        f.origin.y = min(max(f.origin.y, v.minY), v.maxY - f.height)
+        panel.delegate = nil
+        panel.setFrame(f, display: true)
+        panel.delegate = self
+        UserDefaults.standard.set(NSStringFromPoint(f.origin), forKey: Self.originKey)
     }
 
     private func restorePosition() {

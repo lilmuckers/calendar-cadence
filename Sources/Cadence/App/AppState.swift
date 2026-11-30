@@ -323,6 +323,9 @@ final class AppState {
         sentReminders = sentReminders.filter { now.timeIntervalSince($0.value) < twoDays }
         travelTimes = travelTimes.filter { now.timeIntervalSince($0.value.at) < 3600 }
         travelFailures = travelFailures.filter { now.timeIntervalSince($0.value) < 900 }
+        if lateNotices.contains(where: { now.timeIntervalSince($0.value.sentAt) >= twoDays }) {
+            lateNotices = lateNotices.filter { now.timeIntervalSince($0.value.sentAt) < twoDays }
+        }
     }
 
     private func recompute() {
@@ -671,7 +674,7 @@ final class AppState {
     func wantsColorPrompt(_ meeting: Meeting) -> Bool { prefs.colorPromptCalendarIDs.contains(meeting.calendar.id) }
 
     private func checkDailyReview() {
-        guard prefs.inviteReviewDaily, !invites.isEmpty else { return }
+        guard prefs.inviteReviewDaily, !invites.isEmpty, !prefs.workSchedule.isDayOff(now) else { return }
         let cal = Calendar.current
         guard let at = cal.date(bySettingHour: prefs.summaryTime / 60, minute: prefs.summaryTime % 60, second: 0, of: now),
               now >= at, now.timeIntervalSince(at) < 4 * 3600 else { return }
@@ -725,7 +728,9 @@ final class AppState {
         // nil = "decide later": alerts fire for everything, and we won't ask again for this clash.
         guard let choice else { return }
         clashChoices[clash.key] = choice
-        UserDefaults.standard.set(clashChoices, forKey: "Cadence.clashChoices")
+        saveClashMemory()
+        // The phone mutes the same meeting now, not at the next refresh.
+        companion.pushSnapshot()
         onClashResolved?(clash.key)
     }
 
@@ -795,7 +800,8 @@ final class AppState {
     /// What the global "join" shortcut opens: a meeting starting within 10 minutes beats one that's
     /// already running; otherwise the live meeting; otherwise the next one today with a link.
     var joinTarget: Meeting? {
-        let linked = activeMeetings.filter { !$0.isAllDay && $0.joinLink != nil && $0.end > now && !suppressedByClash.contains($0.id) }
+        let quiet = quietIDs
+        let linked = activeMeetings.filter { !$0.isAllDay && $0.joinLink != nil && $0.end > now && !quiet.contains($0.id) }
         if let soon = linked.first(where: { $0.start > now && $0.start.timeIntervalSince(now) <= 600 }) { return soon }
         if let live = linked.last(where: { $0.isInProgress(at: now) }) { return live }
         return linked.first { Calendar.current.isDate($0.start, inSameDayAs: now) }
@@ -810,7 +816,8 @@ final class AppState {
 
     private func checkReminders() {
         var reminders: [Reminder] = []
-        let upcoming = activeMeetings.filter { !$0.isAllDay && $0.start > now && !suppressedByClash.contains($0.id) }
+        let quiet = quietIDs
+        let upcoming = activeMeetings.filter { !$0.isAllDay && $0.start > now && !quiet.contains($0.id) }
         if prefs.headsUpEnabled {
             reminders += ReminderPlanner.headsUps(for: upcoming, minutes: prefs.headsUpMinutes)
         }
@@ -825,14 +832,14 @@ final class AppState {
             }
         }
         if prefs.wrapUpEnabled {
-            let live = current.filter { $0.participation != .declined && !suppressedByClash.contains($0.id) }
+            let live = current
             reminders += ReminderPlanner.wrapUps(live: live, all: activeMeetings, minutes: prefs.wrapUpMinutes,
                                                  onlyBackToBack: prefs.wrapUpOnlyBackToBack)
         }
         let schedule = prefs.workSchedule
         if schedule.enabled && (schedule.defences.breakNudge || schedule.defences.overrunWarning) {
             let breaks = breakMeetings.filter { $0.end > now && !suppressedByClash.contains($0.id) }
-            let live = current.filter { !suppressedByClash.contains($0.id) }
+            let live = current
             reminders += ReminderPlanner.breakNudges(breaks: breaks, meetings: live,
                                                      nudge: schedule.defences.breakNudge, overrun: schedule.defences.overrunWarning)
         }
@@ -841,7 +848,7 @@ final class AppState {
                                               schedule: schedule, now: now) {
             reminders.append(wrap)
         }
-        if prefs.summaryEnabled, canShowAgenda, lastRefresh != nil,
+        if prefs.summaryEnabled, canShowAgenda, lastRefresh != nil, !schedule.isDayOff(now),
            let summary = ReminderPlanner.morningSummary(meetings: activeMeetings, now: now,
                                                         hour: prefs.summaryTime / 60, minute: prefs.summaryTime % 60),
            UserDefaults.standard.string(forKey: "Cadence.lastSummary") != summary.key {
@@ -1066,12 +1073,17 @@ final class AppState {
         return doneToday || Calendar.current.component(.hour, from: now) >= prefs.tomorrowFromHour
     }
 
-    /// Timed meetings happening right now.
+    /// Timed meetings happening right now, leaving out quiet ones (declined, cancelled, muted by a clash).
     /// Meetings that ended early (the call stopped) are over, whatever the calendar says.
-    var current: [Meeting] { activeMeetings.filter { !$0.isAllDay && $0.isInProgress(at: now) && earlyEnds[$0.id] == nil } }
+    var current: [Meeting] {
+        MeetingPolicy.current(in: activeMeetings, now: now, muted: suppressedByClash).filter { earlyEnds[$0.id] == nil }
+    }
 
-    /// The next timed meeting that has not started yet.
-    var next: Meeting? { activeMeetings.first { !$0.isAllDay && $0.start > now } }
+    /// The next timed meeting that has not started yet and isn't quiet.
+    var next: Meeting? { MeetingPolicy.next(in: activeMeetings, now: now, muted: suppressedByClash) }
+
+    /// Meetings that stay on the agenda but never alert, notify or count down (`MeetingPolicy`).
+    var quietIDs: Set<String> { MeetingPolicy.quietIDs(in: activeMeetings, muted: suppressedByClash) }
 
     var isNextToday: Bool {
         guard let next else { return false }
@@ -1084,7 +1096,7 @@ final class AppState {
         guard prefs.takeoverEnabled else { return }
         let suppressed = suppressedByClash
         let candidates = activeMeetings.filter {
-            (!prefs.takeoverOnlyWithLink || $0.joinLink != nil) && !suppressed.contains($0.id)
+            (!prefs.takeoverOnlyWithLink || $0.joinLink != nil) && !MeetingPolicy.isQuiet($0, muted: suppressed)
         }
         guard let due = planner.due(in: candidates, now: now, leadTime: prefs.takeoverLeadSeconds) else { return }
         planner.markFired(due)
@@ -1289,7 +1301,29 @@ final class AppState {
         }
     }
 
+    /// Whether the meeting is in macOS Calendar (EventKit), rather than signed in to Cadence directly
+    /// (Google, Microsoft), an ICS feed or the sample calendar.
+    private func isEventKit(_ meeting: Meeting) -> Bool {
+        !["gcal:", "msft:", "ics:", "sample"].contains { meeting.id.hasPrefix($0) }
+    }
+
+    /// "Show in Calendar" has somewhere to go: macOS Calendar, or the event's page on Google or Outlook.
+    func canOpenInCalendar(_ meeting: Meeting) -> Bool { isEventKit(meeting) || meeting.webLink != nil }
+
+    /// Where "Show in Calendar" goes for each source.
+    var openInCalendarLabel: (Meeting) -> String {
+        { m in self.isEventKit(m) || m.webLink == nil ? "Show in Calendar" :
+               m.id.hasPrefix("gcal:") ? "Show in Google Calendar" : "Show in Outlook" }
+    }
+
     func openInCalendar(_ meeting: Meeting) {
+        if !isEventKit(meeting) {
+            // Google, Microsoft: the event's own page. ICS feeds have nowhere to show it.
+            // In the meeting's browser profile when it has one, so it opens signed in to the right account.
+            guard let web = meeting.webLink else { NSSound.beep(); return }
+            if let profile = profileChoice(for: meeting)?.profile { BrowserLauncher.open(web, in: profile) } else { BrowserLauncher.open(web) }
+            return
+        }
         // Calendar.app's (undocumented) ical://ekevent/<id> scheme reveals a specific event.
         let base = meeting.id.split(separator: "@").first.map(String.init) ?? meeting.id
         if let encoded = base.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
@@ -1408,7 +1442,8 @@ final class AppState {
     var panelFocus: PanelFocus? {
         if let id = endPrompt, let m = activeMeetings.first(where: { $0.id == id }) { return PanelFocus(meeting: m, live: true) }
         let shown = earlyEnds.isEmpty ? activeMeetings : activeMeetings.filter { earlyEnds[$0.id] == nil }
-        return PanelPlanner.focus(meetings: shown, now: now, isHidden: isHiddenFromPanel,
+        let quiet = quietIDs
+        return PanelPlanner.focus(meetings: shown, now: now, isHidden: { quiet.contains($0.id) || self.isHiddenFromPanel($0) },
                                   withinMinutes: prefs.panelWithinMinutes, showDuringMeetings: prefs.panelShowDuringMeetings)
     }
 

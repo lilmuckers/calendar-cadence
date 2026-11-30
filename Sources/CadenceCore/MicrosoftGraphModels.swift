@@ -57,6 +57,7 @@ public struct GraphEvent: Decodable, Sendable {
     public var categories: [String]?
     public var type: String?
     public var seriesMasterId: String?
+    public var webLink: String?
 }
 
 public enum GraphMapper {
@@ -153,7 +154,8 @@ public enum GraphMapper {
             joinLink: link,
             eventColor: e.categories?.lazy.compactMap { categoryColors[$0] }.first,
             recurs: recurs,
-            series: masterID.map { "msft:\(calendar.id):\($0)" }
+            series: masterID.map { "msft:\(calendar.id):\($0)" },
+            webLink: e.webLink.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
         )
     }
 }

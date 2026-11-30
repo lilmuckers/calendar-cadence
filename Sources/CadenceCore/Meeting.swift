@@ -155,6 +155,9 @@ public struct Meeting: Identifiable, Hashable, Codable, Sendable {
     public var recurs: Bool
     /// Explicit series identity, for sources whose ids don't encode it (Microsoft Graph).
     public var series: String?
+    /// The event on its calendar's website (Google's htmlLink, Graph's webLink), for "Show in Calendar"
+    /// on events that aren't in macOS Calendar.
+    public var webLink: URL?
 
     public init(
         id: String,
@@ -176,7 +179,8 @@ public struct Meeting: Identifiable, Hashable, Codable, Sendable {
         joinLink: MeetingLink? = nil,
         eventColor: RGBAColor? = nil,
         recurs: Bool = false,
-        series: String? = nil
+        series: String? = nil,
+        webLink: URL? = nil
     ) {
         self.id = id
         self.title = title
@@ -198,6 +202,7 @@ public struct Meeting: Identifiable, Hashable, Codable, Sendable {
         self.eventColor = eventColor
         self.recurs = recurs
         self.series = series
+        self.webLink = webLink
     }
 
     /// The event's own colour if it has one, else its calendar's.

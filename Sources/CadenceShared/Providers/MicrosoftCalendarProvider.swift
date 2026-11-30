@@ -18,8 +18,8 @@ final class MicrosoftCalendarProvider: CalendarProvider {
     private var refs: [String: String] = [:]
     private var defaultCalendar: (graphID: String, info: CalendarInfo)?
 
-    private static let fields = "id,subject,start,end,isAllDay,isCancelled,isOrganizer,location,body,onlineMeeting,onlineMeetingUrl,responseStatus,showAs,organizer,attendees,categories,type,seriesMasterId"
-    private static let inviteFields = "id,subject,start,end,isAllDay,isCancelled,isOrganizer,location,onlineMeeting,responseStatus,showAs,organizer,attendees,categories,type,seriesMasterId"
+    private static let fields = "id,subject,start,end,isAllDay,isCancelled,isOrganizer,location,body,onlineMeeting,onlineMeetingUrl,responseStatus,showAs,organizer,attendees,categories,type,seriesMasterId,webLink"
+    private static let inviteFields = "id,subject,start,end,isAllDay,isCancelled,isOrganizer,location,onlineMeeting,responseStatus,showAs,organizer,attendees,categories,type,seriesMasterId,webLink"
 
     init(accountID: String, auth: MicrosoftAuth) {
         self.accountID = accountID
