@@ -754,6 +754,8 @@ final class PhoneState {
         }
         // Nothing known to resume: Music can still pick up its last queue if it's the chosen app.
         let canResume = np.hasTrack || (prefs.mediaApp == .appleMusic && np.authorized)
+        // Same rule as the desk's Music card (`MediaCorner.phoneModel`): Music is the one playing.
+        let musicHasTrack = np.musicPlaying || (np.hasTrack && !np.otherPlaying)
         switch command {
         // From the Mac's keys a resume never opens the app: that would cover the desk display.
         case .play: if canResume { np.resumeMusic() } else if np.othersInterrupted { resumeOthers(openIfStill: false) }
@@ -762,8 +764,10 @@ final class PhoneState {
             if np.isPlaying { pauseMedia() }
             else if canResume { np.resumeMusic() }
             else if np.othersInterrupted { resumeOthers(openIfStill: false) }
-        case .next: np.next()
-        case .previous: np.previous()
+        // Skips only work on the Music app's own track. With another app playing (YouTube Music, a
+        // podcast…) there's no way to skip it, and skipping Music's queue underneath would be wrong.
+        case .next: if musicHasTrack { np.next() }
+        case .previous: if musicHasTrack { np.previous() }
         case .volumeUp, .volumeDown, .toggleMute: break
         }
     }
