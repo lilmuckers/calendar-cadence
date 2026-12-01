@@ -257,20 +257,35 @@ final class GoogleCalendarProvider: CalendarProvider {
 
     func setColor(_ meeting: Meeting, _ choice: EventColorChoice?) async throws {
         let (token, ref) = try await writable(meeting)
-        // On a recurring event, colour the whole series.
-        let eventID = meeting.recurs ? (ref.eventID.split(separator: "_").first.map(String.init) ?? ref.eventID) : ref.eventID
-        let path = "\(eventsPath(ref.calendarID))/\(escape(eventID))"
+        // On a recurring event, colour the whole series. Use the series id Google gave us: an id
+        // trimmed at "_" is wrong for a series split with "this and following" (its id is
+        // "<base>_R<date>"), and Google answers 403 for the old series it points at.
+        let series = meeting.recurs ? seriesRefs[meeting.id] : nil
+        do {
+            try await paint(ref.calendarID, eventID: series ?? ref.eventID, choice, token: token)
+        } catch ProviderError.http(403, _) where series != nil && series != ref.eventID {
+            // Google won't let us change the series (e.g. we only hold a copy of some occurrences):
+            // colour this occurrence instead.
+            try await paint(ref.calendarID, eventID: ref.eventID, choice, token: token)
+            updateCached(matching: ref.eventID, series: false) { $0.eventColor = choice?.color }
+            Task { await refreshRemote() }
+            return
+        }
+        updateCached(matching: series ?? ref.eventID, series: series != nil) { $0.eventColor = choice?.color }
+        Task { await refreshRemote() }
+    }
+
+    private func paint(_ calendarID: String, eventID: String, _ choice: EventColorChoice?, token: String) async throws {
+        let path = "\(eventsPath(calendarID))/\(escape(eventID))"
         if let label = choice?.labelID {
             _ = try await send("PATCH", path, query: ["eventLabelVersion": "1"], body: ["eventLabelId": label], token: token)
-        } else if choice == nil, labels[ref.calendarID] != nil {
+        } else if choice == nil, labels[calendarID] != nil {
             // Clear both systems so neither a label nor a legacy colour lingers.
             _ = try await send("PATCH", path, query: ["eventLabelVersion": "1"], body: ["eventLabelId": ""], token: token)
             _ = try await send("PATCH", path, body: ["colorId": NSNull()], token: token)
         } else {
             _ = try await send("PATCH", path, body: ["colorId": choice?.id ?? NSNull()], token: token)
         }
-        updateCached(matching: eventID, series: meeting.recurs) { $0.eventColor = choice?.color }
-        Task { await refreshRemote() }
     }
 
     /// Applies a confirmed change to cached events so it shows without waiting for a full re-fetch.
@@ -316,7 +331,11 @@ final class GoogleCalendarProvider: CalendarProvider {
             auth.setCanWrite(false, for: account.id)
             throw ProviderError.needsReconnect(account.label)
         }
-        guard (200..<300).contains(code) else { throw ProviderError.http(code, String(data: data, encoding: .utf8) ?? "") }
+        guard (200..<300).contains(code) else {
+            let text = String(data: data, encoding: .utf8) ?? ""
+            NSLog("Cadence: Google \(method) \(path) failed with HTTP \(code): \(text)")
+            throw ProviderError.http(code, text)
+        }
         return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
     }
 
