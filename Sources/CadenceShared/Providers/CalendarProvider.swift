@@ -68,8 +68,21 @@ enum ProviderError: LocalizedError {
         switch self {
         case .unsupported: "This calendar can't do that from Cadence."
         case .needsReconnect(let account): "Reconnect \(account) in Settings → Accounts to let Cadence reply to invites and set colours."
-        case .http(let code, let body): "Server error \(code): \(body.prefix(200))"
+        case .http(403, let body): "The calendar refused the change: \(Self.reason(body)) (HTTP 403)"
+        case .http(let code, let body): "\(Self.reason(body)) (HTTP \(code))"
         }
+    }
+
+    /// The message from a JSON error body (Google and Microsoft both use `error.message`), kept to
+    /// one line so it fits the space the UI gives it.
+    static func reason(_ body: String) -> String {
+        if let data = body.data(using: .utf8), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let error = json["error"] {
+            if let e = error as? [String: Any], let m = e["message"] as? String, !m.isEmpty { return m }
+            if let s = error as? String { return s }
+        }
+        let flat = body.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        return flat.isEmpty ? "Server error" : String(flat.prefix(120))
     }
 }
 
