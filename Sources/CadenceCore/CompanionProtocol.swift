@@ -355,6 +355,10 @@ public enum CompanionMessage: Codable, Equatable, Sendable {
     /// Phone → Mac: the phone's media volume (0...1) and whether Cadence muted it, for the Mac's
     /// mini-player. Sent when it changes. Older Macs skip it.
     case volume(level: Double, muted: Bool)
+    /// Phone → Mac: the phone's chosen media app (`.system` = Default) and whether its desk has
+    /// anything to resume while nothing's playing, so the Mac's mini-player looks and behaves like
+    /// the phone's media corner. Sent on connect and when either changes. Older Macs skip it.
+    case mediaIdle(app: MediaApp, canResume: Bool)
     /// Both ways every `pingInterval` (the channel sends and swallows these itself).
     case ping
     case bye(reason: String)

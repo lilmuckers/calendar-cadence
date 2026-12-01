@@ -36,6 +36,7 @@ extension CompanionMessage {
         case .media: "Media"
         case .mediaCommand: "Media command"
         case .volume: "Volume"
+        case .mediaIdle: "Media idle"
         case .ping: "Ping"
         case .bye: "Bye"
         }
