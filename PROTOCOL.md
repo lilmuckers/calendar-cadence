@@ -236,6 +236,7 @@ name and keeps its place in the media-key queue.
 | `enrichmentAction` | `meetingID`, `action: EnrichmentAction` | `toggle(enrichmentID, itemID)`, `addEntry(enrichmentID, entry)` or `removeEntry(enrichmentID, entryID)`. |
 | `joinMeeting` | `_0: Meeting` | Open a meeting this Mac may not have on its own calendars, for a phone paired with several Macs. Only sent if the Mac lists the `joinMeeting` feature. |
 | `volume` | `level: Double` (0…1), `muted: Bool` | The phone's media volume, sent when it changes. Shown in the Mac's mini-player. |
+| `mediaIdle` | `app: MediaApp`, `canResume: Bool` | The phone's chosen media app (`system` = Default) and whether its desk has anything to resume while nothing's playing. Sent on connect and when either changes. The Mac's mini-player uses the app's look when nothing's playing, and with `canResume` false (Default, nothing to pick up) shows no player controls and doesn't stay pinned. Older Macs skip it. Without it, the Mac uses the neutral `system` look. |
 
 ### Mac → phone
 

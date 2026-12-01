@@ -51,6 +51,8 @@ struct CompanionProtocolTests {
         .mediaCommand(.volumeUp),
         .mediaCommand(.toggleMute),
         .volume(level: 0.4375, muted: false),
+        .mediaIdle(app: .system, canResume: false),
+        .mediaIdle(app: .spotify, canResume: true),
         .ping,
         .bye(reason: "unpaired"),
     ]

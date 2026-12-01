@@ -70,6 +70,9 @@ final class CompanionHub {
     @ObservationIgnored var onPhoneMedia: ((CompanionMedia?) -> Void)?
     /// The phone's media volume changed (level 0...1, muted by Cadence).
     @ObservationIgnored var onPhoneVolume: ((Double, Bool) -> Void)?
+    /// The phone's chosen media app and whether it can resume anything (nil = an older phone that
+    /// doesn't say, or the phone went away).
+    @ObservationIgnored var onPhoneMediaIdle: (((app: MediaApp, canResume: Bool)?) -> Void)?
     /// When a phone that has said hello last sent anything. Channels ping every few seconds, and
     /// pings never reach `handle`, so this asks the channels themselves.
     var lastHeard: Date? {
@@ -83,6 +86,7 @@ final class CompanionHub {
     /// has the remote shows the right one straight away.
     @ObservationIgnored private var phoneMedia: [String: CompanionMedia] = [:]
     @ObservationIgnored private var phoneVolume: [String: (level: Double, muted: Bool)] = [:]
+    @ObservationIgnored private var phoneMediaIdle: [String: (app: MediaApp, canResume: Bool)] = [:]
     @ObservationIgnored private var reportedRemoteID: String?
     /// A phone said hello (so it's ready for prompts).
     @ObservationIgnored var onPhoneConnected: (() -> Void)?
@@ -202,6 +206,7 @@ final class CompanionHub {
         phones = []
         phoneMedia = [:]
         phoneVolume = [:]
+        phoneMediaIdle = [:]
         remoteChanged()
         listener?.cancel()
         listener = nil
@@ -390,6 +395,7 @@ final class CompanionHub {
                 self.phones.removeAll { $0.id == phoneID }
                 self.phoneMedia[phoneID] = nil
                 self.phoneVolume[phoneID] = nil
+                self.phoneMediaIdle[phoneID] = nil
                 self.remoteChanged()
                 if self.phones.isEmpty { self.onPhonesGone?() }
             } else if let phoneID {
@@ -493,6 +499,10 @@ final class CompanionHub {
             guard let phoneID = entry.phoneID else { return }
             phoneVolume[phoneID] = (level, muted)
             if phoneID == remotePhone?.id { onPhoneVolume?(level, muted) }
+        case .mediaIdle(let app, let canResume):
+            guard let phoneID = entry.phoneID else { return }
+            phoneMediaIdle[phoneID] = (app, canResume)
+            if phoneID == remotePhone?.id { onPhoneMediaIdle?((app, canResume)) }
         case .bye:
             entry.channel.close()
         default:
@@ -609,6 +619,7 @@ final class CompanionHub {
         reportedRemoteID = remote
         onPhoneMedia?(remote.flatMap { phoneMedia[$0] })
         if let remote, let v = phoneVolume[remote] { onPhoneVolume?(v.level, v.muted) }
+        onPhoneMediaIdle?(remote.flatMap { phoneMediaIdle[$0] })
     }
 
     /// Sends to the phone the media keys follow (see `remotePhone`).

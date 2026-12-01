@@ -91,6 +91,7 @@ final class PhoneState {
     @ObservationIgnored private var declineRoutes: [String: [String: (key: String, id: String)]] = [:]
     @ObservationIgnored private var sentMedia: CompanionMedia?
     @ObservationIgnored private var sentVolume: (level: Double, muted: Bool)?
+    @ObservationIgnored private var sentMediaIdle: (app: MediaApp, canResume: Bool)?
     @ObservationIgnored let audioHandoff = MeetingAudioHandoff()
     @ObservationIgnored let notifier = PhoneNotifier()
     @ObservationIgnored let liveActivity = LiveActivityController()
@@ -168,6 +169,7 @@ final class PhoneState {
         // A Mac that just connected hears what's playing here and the volume.
         sentMedia = nil
         sentVolume = nil
+        sentMediaIdle = nil
         updateMacMedia()
         planner.prune(keeping: meetings + ownMeetings)
         updateLiveActivity()
@@ -685,10 +687,23 @@ final class PhoneState {
             }
         }
         syncMediaToMac()
+        syncMediaIdleToMac()
         if link.isConnected {
             if displaying { volume.poll() }
             syncVolumeToMac()
         }
+    }
+
+    /// Tells the Mac which media app is chosen here and whether the desk could resume anything,
+    /// so its mini-player wears the same look and hides its controls when the desk shows none.
+    private func syncMediaIdleToMac() {
+        guard link.isConnected else { sentMediaIdle = nil; return }
+        let app = prefs.mediaApp
+        // Same rule as the desk's media corner: only the Default with nothing to pick up shows nothing.
+        let canResume = app != .system || canResumeDefault
+        if let sent = sentMediaIdle, sent.app == app, sent.canResume == canResume { return }
+        sentMediaIdle = (app, canResume)
+        link.broadcast(.mediaIdle(app: app, canResume: canResume))
     }
 
     /// The Mac's mini-player shows the phone's volume.

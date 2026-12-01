@@ -41,6 +41,7 @@ final class MediaBridge {
             self?.hud.model.volume = level
             self?.hud.model.muted = muted
         }
+        hub.onPhoneMediaIdle = { [weak self] idle in self?.hud.model.idle = idle }
         keys.shouldIntercept = { [weak self] in self?.remoteTakesKeys() ?? false }
         keys.onKey = { [weak self] key in self?.remoteKey(key.command) }
         hud.send = { [weak self] command in self?.sendToPhone(command) }
@@ -174,6 +175,7 @@ final class MediaBridge {
             model.media = nil
             model.artwork = nil
             model.volume = nil
+            model.idle = nil
             hud.hide()
             return
         }
@@ -190,7 +192,7 @@ final class MediaBridge {
         let busy = presenting || context.microphoneApp != nil
         if !ready || busy {
             hud.hide()
-        } else if prefs.mediaHUD == .always {
+        } else if prefs.mediaHUD == .always && !model.nothingToPlay {
             hud.pin()
         } else if hud.pinned {
             hud.unpin(hide: true)

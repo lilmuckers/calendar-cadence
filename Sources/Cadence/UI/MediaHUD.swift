@@ -16,11 +16,29 @@ final class MediaHUDModel {
     var phoneName = "iPhone"
     /// The part the last key press changed, lit up for a moment.
     var highlight: Part?
-    /// The phone's player last time it said, for the look while nothing's playing.
-    var lastApp: MediaApp = .spotify
+    /// The phone's player last time it said, for the look while nothing's playing and the phone
+    /// hasn't said which app it's set to (an older phone). Neutral until then: no app is assumed.
+    var lastApp: MediaApp = .system
+    /// The phone's chosen media app and whether its desk has anything to resume (nil: an older
+    /// phone that doesn't say).
+    var idle: (app: MediaApp, canResume: Bool)?
     /// Showing the small pill (compact mode, not hovered).
     var collapsed = false
-    var app: MediaApp { media?.app ?? lastApp }
+
+    /// Nothing playing and the phone has nothing to resume (Default with no last track): its desk
+    /// shows no media button, so there's no player to show here either, just the volume.
+    var nothingToPlay: Bool { media?.isPlaying != true && idle?.canResume == false }
+
+    /// What to show: nil while there's nothing to play (a stopped track the phone can't resume).
+    var shownMedia: CompanionMedia? { nothingToPlay ? nil : media }
+
+    var app: MediaApp {
+        if let media = shownMedia { return media.app }
+        return idle?.app ?? lastApp
+    }
+
+    /// The track's artwork, unless there's nothing to play.
+    var shownArtwork: NSImage? { nothingToPlay ? nil : artwork }
 }
 
 /// A small floating mini-player, bottom-right of the main screen until dragged somewhere else
@@ -215,10 +233,10 @@ private struct MediaHUDView: View {
     private var pill: some View {
         let app = model.app
         let theme = app.theme
-        let media = model.media
+        let media = model.shownMedia
         return HStack(spacing: 8) {
             Group {
-                if let image = model.artwork {
+                if let image = model.shownArtwork {
                     Image(nsImage: image).resizable().scaledToFill()
                 } else {
                     MediaLogo(app: app, size: 32)
@@ -233,12 +251,14 @@ private struct MediaHUDView: View {
                     .font(.system(size: 10.5)).foregroundStyle(theme.secondary).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: media?.isPlaying == true ? "pause.fill" : "play.fill")
-                .font(.system(size: 12, weight: .bold))
-                .frame(width: 28, height: 28)
-                .background(theme.accentFill ? theme.accent : theme.foreground.opacity(0.12), in: Circle())
-                .foregroundStyle(theme.accentFill ? theme.onAccent : theme.foreground)
-                .scaleEffect(model.highlight == .playPause ? 1.15 : 1)
+            if !model.nothingToPlay {
+                Image(systemName: media?.isPlaying == true ? "pause.fill" : "play.fill")
+                    .font(.system(size: 12, weight: .bold))
+                    .frame(width: 28, height: 28)
+                    .background(theme.accentFill ? theme.accent : theme.foreground.opacity(0.12), in: Circle())
+                    .foregroundStyle(theme.accentFill ? theme.onAccent : theme.foreground)
+                    .scaleEffect(model.highlight == .playPause ? 1.15 : 1)
+            }
         }
         .foregroundStyle(theme.foreground)
         .padding(.horizontal, 10)
@@ -251,7 +271,7 @@ private struct MediaHUDView: View {
     private var full: some View {
         let app = model.app
         let theme = app.theme
-        let media = model.media
+        let media = model.shownMedia
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 artwork
@@ -266,10 +286,12 @@ private struct MediaHUDView: View {
                     .font(.system(size: 11)).foregroundStyle(theme.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 2) {
-                    if media?.canSkip == true { control("backward.fill", .previous, part: .previous) }
-                    control(media?.isPlaying == true ? "pause.fill" : "play.fill", .togglePlayPause, part: .playPause, big: true)
-                    if media?.canSkip == true { control("forward.fill", .next, part: .next) }
+                if !model.nothingToPlay {
+                    HStack(spacing: 2) {
+                        if media?.canSkip == true { control("backward.fill", .previous, part: .previous) }
+                        control(media?.isPlaying == true ? "pause.fill" : "play.fill", .togglePlayPause, part: .playPause, big: true)
+                        if media?.canSkip == true { control("forward.fill", .next, part: .next) }
+                    }
                 }
             }
             volumeRow(theme)
@@ -285,7 +307,7 @@ private struct MediaHUDView: View {
     }
 
     @ViewBuilder private var artwork: some View {
-        if let image = model.artwork {
+        if let image = model.shownArtwork {
             Image(nsImage: image).resizable().scaledToFill()
                 .frame(width: 44, height: 44)
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
