@@ -477,6 +477,14 @@ struct EnrichmentTests {
 
 @Suite("Markdown blocks")
 struct MarkdownBlocksTests {
+    @Test func firstLineSkipsMarkup() {
+        #expect(MarkdownBlocks.firstLine("# Plan\n- [ ] ask") == "Plan")
+        #expect(MarkdownBlocks.firstLine("\n\n- [ ] ask about budget") == "ask about budget")
+        #expect(MarkdownBlocks.firstLine("> quoted") == "quoted")
+        #expect(MarkdownBlocks.firstLine("---\n\n") == nil)
+        #expect(MarkdownBlocks.firstLine(nil) == nil)
+    }
+
     @Test func parsesBlocks() {
         let md = """
         # Title

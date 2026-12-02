@@ -11,7 +11,11 @@ struct EventRow: View {
 
     private var isPast: Bool { meeting.end <= state.now }
     private var isLive: Bool { meeting.isInProgress(at: state.now) && state.earlyEnds[meeting.id] == nil }
-    private var canExpand: Bool { meeting.physicalLocation != nil || notes != nil || meeting.organizer != nil }
+    /// Declined meetings a calendar keeps on the agenda: a small greyed-out row (time, title, note)
+    /// until expanded, when they read like any other meeting.
+    private var isDeclined: Bool { meeting.participation == .declined }
+    private var isCompact: Bool { isDeclined && !expanded }
+    private var canExpand: Bool { isDeclined || meeting.physicalLocation != nil || notes != nil || meeting.organizer != nil }
     private var notes: String? {
         guard let n = meeting.notes else { return nil }
         let text = MeetingLinkDetector.plainText(n)
@@ -19,6 +23,94 @@ struct EventRow: View {
     }
 
     var body: some View {
+        Group {
+            if isCompact { declinedRow } else { fullRow }
+        }
+        .background(
+            RoundedRectangle(cornerRadius: Theme.rowCorner, style: .continuous)
+                .fill(background)
+        )
+        .saveFlash(state.saveStates[meeting.id], tint: meeting.tint)
+        .animation(.easeOut(duration: 0.25), value: meeting.eventColor)
+        .opacity(isCompact ? (isPast ? 0.35 : 0.6) : isPast && !expanded ? 0.45 : 1)
+        .onHover { hovering = $0 }
+        // This meeting first (reply, join, open, notes, running late), then how it alerts, then
+        // what changes its whole calendar, in its own submenu so it isn't changed by mistake.
+        .contextMenu {
+            EventActionsMenu(meeting: meeting)
+            if let link = meeting.joinLink {
+                Button("Join") { state.join(meeting) }
+                JoinInMenu(meeting: meeting)
+                Button("Copy Meeting Link") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(link.url.absoluteString, forType: .string)
+                }
+            }
+            if state.canOpenInCalendar(meeting) {
+                Button(state.openInCalendarLabel(meeting)) { state.openInCalendar(meeting) }
+            }
+            if state.hasAttachmentsOrNotes(meeting) {
+                Button("View Attachments…") { state.onShowAttachments?(meeting) }
+            }
+            if !meeting.isAllDay {
+                NotesMenu(meeting: meeting)
+                RunningLateMenu(meeting: meeting)
+                Divider()
+                ClashAlertsMenu(meeting: meeting)
+                PanelVisibilityMenu(meeting: meeting)
+            }
+            Divider()
+            CalendarMenu(meeting: meeting)
+        }
+    }
+
+    /// One short line for a declined meeting: time, struck-through title, "Declined", and the note
+    /// (yours from the drawer, else the invite's description). No attendees, links or Join.
+    private var declinedRow: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 10) {
+                Capsule()
+                    .strokeBorder(meeting.tint, style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                    .frame(width: 4, height: 14)
+                    .help(meeting.calendar.title)
+                Text(meeting.isAllDay ? "All day" : Theme.time(meeting.start))
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .monospacedDigit()
+                    .frame(width: 58, alignment: .leading)
+                Text(meeting.title)
+                    .font(.system(size: 12))
+                    .strikethrough(color: .secondary)
+                    .lineLimit(1)
+                Text("Declined")
+                    .font(.system(size: 9, weight: .semibold))
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(.primary.opacity(0.08)))
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            if let declinedNote {
+                Text(declinedNote)
+                    .font(.system(size: 10))
+                    .lineLimit(1)
+                    .padding(.leading, 82)
+            }
+        }
+        .foregroundStyle(.secondary)
+        .padding(.vertical, 4)
+        .padding(.horizontal, 10)
+        .contentShape(Rectangle())
+        .onTapGesture { toggle() }
+        .help("You declined this. Click for details; right-click to accept after all.")
+    }
+
+    private var declinedNote: String? {
+        MarkdownBlocks.firstLine(state.note(for: meeting)?.markdown) ?? MarkdownBlocks.firstLine(notes)
+    }
+
+    private var fullRow: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 10) {
                 Capsule()
@@ -93,42 +185,6 @@ struct EventRow: View {
                     .padding(.bottom, 10)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
-        }
-        .background(
-            RoundedRectangle(cornerRadius: Theme.rowCorner, style: .continuous)
-                .fill(background)
-        )
-        .saveFlash(state.saveStates[meeting.id], tint: meeting.tint)
-        .animation(.easeOut(duration: 0.25), value: meeting.eventColor)
-        .opacity(isPast && !expanded ? 0.45 : 1)
-        .onHover { hovering = $0 }
-        // This meeting first (reply, join, open, notes, running late), then how it alerts, then
-        // what changes its whole calendar, in its own submenu so it isn't changed by mistake.
-        .contextMenu {
-            EventActionsMenu(meeting: meeting)
-            if let link = meeting.joinLink {
-                Button("Join") { state.join(meeting) }
-                JoinInMenu(meeting: meeting)
-                Button("Copy Meeting Link") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(link.url.absoluteString, forType: .string)
-                }
-            }
-            if state.canOpenInCalendar(meeting) {
-                Button(state.openInCalendarLabel(meeting)) { state.openInCalendar(meeting) }
-            }
-            if state.hasAttachmentsOrNotes(meeting) {
-                Button("View Attachments…") { state.onShowAttachments?(meeting) }
-            }
-            if !meeting.isAllDay {
-                NotesMenu(meeting: meeting)
-                RunningLateMenu(meeting: meeting)
-                Divider()
-                ClashAlertsMenu(meeting: meeting)
-                PanelVisibilityMenu(meeting: meeting)
-            }
-            Divider()
-            CalendarMenu(meeting: meeting)
         }
     }
 

@@ -118,7 +118,8 @@ final class PhonePrompts {
     // MARK: Phone → Mac
 
     private func answer(_ id: String, _ reply: RSVP?) {
-        let meeting = invites.removeValue(forKey: id) ?? state.invites.first { $0.id == id }
+        // An invite pop-up, or (accepting a declined meeting after all) one on the agenda.
+        let meeting = invites.removeValue(forKey: id) ?? state.invites.first { $0.id == id } ?? state.meetings.first { $0.id == id }
         hub.broadcast(.inviteHandled(meetingID: id))
         dismissInviteOnMac(id)
         guard let meeting else { return }

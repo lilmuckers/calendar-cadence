@@ -191,6 +191,18 @@ struct CalendarsTab: View {
                                 .buttonStyle(.plain)
                                 .help(quiet ? "Agenda only: shown in the agenda, but no alerts, reminders, clashes or assistant events. Click to turn alerts back on."
                                             : "Make agenda only: keep it in the agenda, but leave it out of alerts, reminders, clashes and automations")
+                                if state.prefs.filters.hideDeclined {
+                                    let showsDeclined = state.isCalendarShowingDeclined(cal.id)
+                                    Button {
+                                        state.setCalendar(cal.id, showsDeclined: !showsDeclined)
+                                    } label: {
+                                        Image(systemName: showsDeclined ? "xmark.circle.fill" : "xmark.circle")
+                                            .foregroundStyle(showsDeclined ? Color.accentColor : Color.secondary)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help(showsDeclined ? "Showing declined meetings as small greyed-out rows. Click to hide them again."
+                                                        : "Show declined meetings: keep them on the agenda as small greyed-out rows that never alert")
+                                }
                                 if state.prefs.mcpEnabled {
                                     let unshared = state.isCalendarHiddenFromAssistants(cal.id)
                                     Button {
@@ -286,7 +298,10 @@ private struct FiltersTab: View {
         Form {
             Section("Hide") {
                 Toggle("All-day events", isOn: $state.prefs.filters.hideAllDay)
-                Toggle("Declined invitations", isOn: $state.prefs.filters.hideDeclined)
+                Toggle(isOn: $state.prefs.filters.hideDeclined) {
+                    Text("Declined invitations")
+                    Text("Calendars can still show theirs: Calendars → \(Image(systemName: "xmark.circle")).")
+                }
                 Toggle("Tentative / maybe", isOn: $state.prefs.filters.hideTentative)
                 Toggle("Events marked as free", isOn: $state.prefs.filters.hideFree)
                 Toggle("Events without a meeting link", isOn: $state.prefs.filters.onlyWithJoinLink)
