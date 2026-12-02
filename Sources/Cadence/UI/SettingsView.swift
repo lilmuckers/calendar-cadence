@@ -712,6 +712,18 @@ private struct GeneralTab: View {
                 Text("A .\(SettingsArchive.fileExtension) file (YAML) with everything in Settings, to back up or copy to another Mac. Accounts, sign-ins and paired iPhones aren't included; subscribed calendar links only if you choose.")
                     .foregroundStyle(.secondary)
             }
+            Section {
+                HStack {
+                    Button("Back Up…") { AttachmentsTransfer.export(state) }
+                    Button("Restore…") { AttachmentsTransfer.chooseAndImport(state) }
+                    Spacer()
+                }
+            } header: {
+                Text("Attachments & notes")
+            } footer: {
+                Text("A .\(AttachmentsBackup.fileExtension) file with what assistants attached to your meetings, what you ticked and logged on them, and your meeting notes. Restoring adds to what's here, keeping the newer copy of anything in both, and re-attaches everything to the same meetings once your calendars are connected.")
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .onAppear { canUndoImport = SettingsTransfer.beforeLastImport != nil }

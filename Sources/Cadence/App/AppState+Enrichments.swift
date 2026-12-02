@@ -71,6 +71,43 @@ extension AppState {
     private func enrichmentsChanged() {
         companion.pushSnapshot()
     }
+
+    // MARK: Backup
+
+    /// Everything to put in a `.cadbackup` file.
+    func attachmentsBackup() -> AttachmentsBackup {
+        enrichments.saveNow()
+        notes.saveNow()
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        return AttachmentsBackup(enrichments: enrichments.book, notes: notes.book, appVersion: version)
+    }
+
+    /// Merges a backup in (the newer copy of each attachment or note wins), then re-attaches what it
+    /// brought to the meetings loaded here. Returns what was added or updated.
+    @discardableResult
+    func importAttachments(_ backup: AttachmentsBackup) -> (enrichments: MergeCount, notes: MergeCount) {
+        let e = enrichments.mutate { $0.merge(backup.enrichments) }
+        let n = notes.mutate { $0.merge(backup.notes) }
+        reattachMovedMeetings()
+        enrichments.mutate { $0.refreshMeetings(from: allMeetings) }
+        enrichments.prune()
+        notes.prune()
+        enrichments.saveNow()
+        notes.saveNow()
+        companion.pushSnapshot()
+        recompute()
+        return (e, n)
+    }
+
+    /// Points attachments and notes saved on another Mac (or under a sign-in since removed and added
+    /// again) at the same meetings here. See `MeetingIDRemap`.
+    func reattachMovedMeetings() {
+        let remap = MeetingIDRemap.build(enrichments: enrichments.book, notes: notes.book, calendars: calendars, known: allMeetings)
+        guard !remap.isEmpty else { return }
+        let e = enrichments.mutate { $0.remapIDs(remap) }
+        let n = notes.mutate { $0.remapIDs(remap) }
+        if e || n { companion.pushSnapshot() }
+    }
 }
 
 // MARK: - Links in notes and attachments
