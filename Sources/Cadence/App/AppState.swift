@@ -312,6 +312,7 @@ final class AppState {
             .flatMap { $0.meetings(from: from, to: to) }
             .sorted { ($0.start, $0.end, $0.title) < ($1.start, $1.end, $1.title) }
         planner.prune(keeping: allMeetings)
+        reattachMovedMeetings()
         enrichments.mutate { $0.refreshMeetings(from: allMeetings) }
         enrichments.prune()
         notes.prune()
@@ -334,7 +335,7 @@ final class AppState {
         }
     }
 
-    private func recompute() {
+    func recompute() {
         let previous = activeMeetings
         let previousAll = meetings
         applyVisible()
