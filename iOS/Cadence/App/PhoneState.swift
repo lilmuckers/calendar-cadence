@@ -262,7 +262,7 @@ final class PhoneState {
 
     /// The rest of today after the focused meeting.
     var laterToday: [Meeting] {
-        todayMeetings.filter { $0.end > now && $0.id != focus?.meeting.id && !($0.isInProgress(at: now) && focus?.live == false) }
+        todayMeetings.filter { $0.end > now && $0.participation != .declined && $0.id != focus?.meeting.id && !($0.isInProgress(at: now) && focus?.live == false) }
     }
 
     // MARK: - Working day
@@ -506,6 +506,40 @@ final class PhoneState {
 
     func setCalendar(_ id: String, agendaOnly: Bool) {
         if agendaOnly { prefs.filters.agendaOnlyCalendarIDs.insert(id) } else { prefs.filters.agendaOnlyCalendarIDs.remove(id) }
+    }
+
+    /// Whether this phone's own calendar keeps its declined meetings on the agenda (greyed out).
+    /// Calendars from the Mac follow the Mac's setting.
+    func isCalendarShowingDeclined(_ id: String) -> Bool {
+        !prefs.filters.hideDeclined || prefs.filters.showDeclinedCalendarIDs.contains(id)
+    }
+
+    func setCalendar(_ id: String, showsDeclined: Bool) {
+        if showsDeclined { prefs.filters.showDeclinedCalendarIDs.insert(id) } else { prefs.filters.showDeclinedCalendarIDs.remove(id) }
+    }
+
+    /// Whether `meeting` can be answered from here: through a connected Mac that has it, or this
+    /// phone's own Google / Microsoft account.
+    func canRespond(_ meeting: Meeting) -> Bool {
+        (link.isConnected && !agenda.copies(of: meeting).isEmpty) || providers.contains { $0.canRespond(meeting) }
+    }
+
+    /// Reply to a meeting on the agenda (accept a declined one after all). A connected Mac that has it
+    /// sends the reply; otherwise this phone's own account does.
+    func respond(_ meeting: Meeting, _ reply: RSVP) async throws {
+        if link.isConnected, let copy = link.macs.lazy.compactMap({ mac in self.agenda.copies(of: meeting).first { $0.macID == mac.id } }).first {
+            link.send(.rsvp(meetingID: copy.meeting.id, reply: reply), to: copy.macID)
+            return
+        }
+        guard let provider = providers.first(where: { $0.canRespond(meeting) }) else { throw ProviderError.unsupported }
+        try await provider.respond(meeting, reply, series: false)
+        rawMeetings = rawMeetings.map { m in
+            guard m.id == meeting.id || MeetingDeduplicator.isSameMeeting(m, meeting) else { return m }
+            var m = m
+            m.participation = reply.participation
+            return m
+        }
+        recompute()
     }
 
     func setCalendar(_ id: String, enabled: Bool) {

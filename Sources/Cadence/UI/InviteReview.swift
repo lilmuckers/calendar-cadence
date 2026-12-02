@@ -384,6 +384,16 @@ struct EventActionsMenu: View {
                 Button("Respond in Calendar…") { state.openInCalendar(meeting) }
             }
             Divider()
+        } else if meeting.participation == .declined && !meeting.isCanceled && meeting.end > state.now {
+            // Changed your mind: accept (or maybe) a meeting you declined.
+            if state.canRespond(meeting) {
+                ForEach(RSVP.allCases.filter { $0 != .decline }, id: \.self) { reply in
+                    Button(reply == .accept ? "Accept After All" : reply.label) { Task { try? await state.respond(meeting, reply) } }
+                }
+            } else {
+                Button("Respond in Calendar…") { state.openInCalendar(meeting) }
+            }
+            Divider()
         }
         let choices = state.colorChoices(for: meeting)
         let current = state.currentColor(of: meeting, in: choices)

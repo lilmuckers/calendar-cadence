@@ -34,6 +34,24 @@ struct FilterTests {
         #expect(!f.allows(meeting(participation: .declined)))
     }
 
+    @Test func showDeclinedCalendarKeepsItsDeclinedMeetings() throws {
+        var f = FilterSettings()
+        f.showDeclinedCalendarIDs = ["work"]
+        let declined = meeting(participation: .declined)
+        #expect(f.allows(declined))
+        var elsewhere = declined
+        elsewhere.calendar = CalendarInfo(id: "personal", title: "Personal", sourceTitle: "iCloud", color: .gray)
+        #expect(!f.allows(elsewhere))
+        // Declined meetings it shows still never alert or count as next.
+        #expect(MeetingPolicy.next(in: [declined], now: t0, muted: []) == nil)
+        f.disabledCalendarIDs = ["work"]
+        #expect(!f.allows(declined))
+        let back = try JSONDecoder().decode(FilterSettings.self, from: JSONEncoder().encode(f))
+        #expect(back.showDeclinedCalendarIDs == ["work"])
+        let old = try JSONDecoder().decode(FilterSettings.self, from: Data(#"{"hideAllDay":false}"#.utf8))
+        #expect(old.showDeclinedCalendarIDs.isEmpty)
+    }
+
     @Test func disabledCalendar() {
         var f = FilterSettings()
         f.disabledCalendarIDs = ["work"]

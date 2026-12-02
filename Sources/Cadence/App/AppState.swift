@@ -479,6 +479,16 @@ final class AppState {
         if agendaOnly { prefs.filters.agendaOnlyCalendarIDs.insert(id) } else { prefs.filters.agendaOnlyCalendarIDs.remove(id) }
     }
 
+    /// Whether this calendar keeps its declined meetings on the agenda (as small greyed-out rows).
+    /// With the global "Declined invitations" filter off, every calendar does.
+    func isCalendarShowingDeclined(_ id: String) -> Bool {
+        !prefs.filters.hideDeclined || prefs.filters.showDeclinedCalendarIDs.contains(id)
+    }
+
+    func setCalendar(_ id: String, showsDeclined: Bool) {
+        if showsDeclined { prefs.filters.showDeclinedCalendarIDs.insert(id) } else { prefs.filters.showDeclinedCalendarIDs.remove(id) }
+    }
+
     private func applyLocalColor(_ m: Meeting) -> Meeting {
         guard let id = prefs.localEventColors[colorKey(m)], let choice = EventColorChoice.choice(id: id) else { return m }
         var m = m
@@ -1084,7 +1094,7 @@ final class AppState {
 
     var showsTomorrow: Bool {
         guard prefs.tomorrowPreview, !tomorrowMeetings.isEmpty else { return false }
-        let doneToday = !todayMeetings.contains { !$0.isAllDay && $0.end > now && !isAgendaOnly($0) }
+        let doneToday = !todayMeetings.contains { !$0.isAllDay && $0.end > now && !isAgendaOnly($0) && $0.participation != .declined }
         return doneToday || Calendar.current.component(.hour, from: now) >= prefs.tomorrowFromHour
     }
 

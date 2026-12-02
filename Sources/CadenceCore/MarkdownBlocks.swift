@@ -27,6 +27,17 @@ public struct MarkdownListItem: Equatable, Sendable {
 }
 
 public enum MarkdownBlocks {
+    /// The first line with words in it, minus heading, list, task and quote markers, for a one-line
+    /// preview ("# Plan\n- [ ] ask about budget" → "Plan"). Nil when there's nothing but markup.
+    public static func firstLine(_ text: String?) -> String? {
+        guard let text else { return nil }
+        for line in text.split(whereSeparator: \.isNewline) {
+            let words = line.drop { "#-*>[] x\t".contains($0) }.trimmingCharacters(in: .whitespaces)
+            if !words.isEmpty { return words }
+        }
+        return nil
+    }
+
     public static func parse(_ source: String) -> [MarkdownBlock] {
         var blocks: [MarkdownBlock] = []
         var paragraph: [String] = []

@@ -122,6 +122,10 @@ struct CalendarMenu: View {
             Divider()
             Toggle("Agenda Only (Never Alerts)", isOn: Binding(get: { state.isCalendarAgendaOnly(id) },
                                                               set: { state.setCalendar(id, agendaOnly: $0) }))
+            if state.prefs.filters.hideDeclined {
+                Toggle("Show Declined Meetings", isOn: Binding(get: { state.isCalendarShowingDeclined(id) },
+                                                             set: { state.setCalendar(id, showsDeclined: $0) }))
+            }
             if state.prefs.mcpEnabled {
                 Toggle("Hidden from Assistants", isOn: Binding(get: { state.isCalendarHiddenFromAssistants(id) },
                                                               set: { state.setCalendar(id, hiddenFromAssistants: $0) }))

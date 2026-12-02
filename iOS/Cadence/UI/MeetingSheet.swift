@@ -16,6 +16,9 @@ struct MeetingSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Theme.range(meeting)).font(.subheadline.weight(.semibold)).foregroundStyle(meeting.tint)
                     Text(Theme.detail(meeting)).font(.caption).foregroundStyle(.secondary)
+                    if meeting.participation == .declined {
+                        declinedBar
+                    }
                     if !attached.isEmpty, !state.canEditEnrichments(for: meeting) {
                         Text("Connect to your Mac to tick things off.").font(.caption).foregroundStyle(.secondary)
                     }
@@ -64,6 +67,27 @@ struct MeetingSheet: View {
             }
         }
         .preferredColorScheme(.dark)
+    }
+
+    /// "You declined this" with Accept / Maybe, for changing your mind.
+    @ViewBuilder private var declinedBar: some View {
+        HStack(spacing: 8) {
+            Label("You declined this", systemImage: "xmark.circle").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Spacer()
+            if !meeting.isCanceled, meeting.end > state.now, state.canRespond(meeting) {
+                Button("Maybe") { reply(.tentative) }.buttonStyle(.bordered)
+                Button("Accept") { reply(.accept) }.buttonStyle(.borderedProminent).tint(meeting.tint)
+            }
+        }
+        .controlSize(.small)
+        .padding(.top, 6)
+    }
+
+    private func reply(_ r: RSVP) {
+        Task {
+            try? await state.respond(meeting, r)
+            dismiss()
+        }
     }
 }
 

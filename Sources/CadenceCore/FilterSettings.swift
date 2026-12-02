@@ -12,6 +12,9 @@ public struct FilterSettings: Codable, Hashable, Sendable {
     /// left out of every tool, resource and event, and the calendar itself isn't listed. They still
     /// count as busy for `find_free_time`, without any detail.
     public var assistantHiddenCalendarIDs: Set<String> = []
+    /// Calendars whose declined meetings stay on the agenda (as small, greyed-out rows) even while
+    /// `hideDeclined` is on. They never alert, remind or clash (`MeetingPolicy` keeps them quiet).
+    public var showDeclinedCalendarIDs: Set<String> = []
     public var hideAllDay = true
     public var hideDeclined = true
     public var hideTentative = false
@@ -30,7 +33,7 @@ public struct FilterSettings: Codable, Hashable, Sendable {
         if meeting.isCanceled { return false }
         if disabledCalendarIDs.contains(meeting.calendar.id) { return false }
         if hideAllDay && meeting.isAllDay { return false }
-        if hideDeclined && meeting.participation == .declined { return false }
+        if hideDeclined && meeting.participation == .declined && !showDeclinedCalendarIDs.contains(meeting.calendar.id) { return false }
         if hideTentative && (meeting.participation == .tentative || meeting.availability == .tentative) { return false }
         if hideFree && meeting.availability == .free { return false }
         if onlyWithJoinLink && meeting.joinLink == nil { return false }
@@ -73,6 +76,7 @@ public struct FilterSettings: Codable, Hashable, Sendable {
         disabledCalendarIDs = try c.decodeIfPresent(Set<String>.self, forKey: .disabledCalendarIDs) ?? d.disabledCalendarIDs
         agendaOnlyCalendarIDs = try c.decodeIfPresent(Set<String>.self, forKey: .agendaOnlyCalendarIDs) ?? d.agendaOnlyCalendarIDs
         assistantHiddenCalendarIDs = try c.decodeIfPresent(Set<String>.self, forKey: .assistantHiddenCalendarIDs) ?? d.assistantHiddenCalendarIDs
+        showDeclinedCalendarIDs = try c.decodeIfPresent(Set<String>.self, forKey: .showDeclinedCalendarIDs) ?? d.showDeclinedCalendarIDs
         hideAllDay = try c.decodeIfPresent(Bool.self, forKey: .hideAllDay) ?? d.hideAllDay
         hideDeclined = try c.decodeIfPresent(Bool.self, forKey: .hideDeclined) ?? d.hideDeclined
         hideTentative = try c.decodeIfPresent(Bool.self, forKey: .hideTentative) ?? d.hideTentative

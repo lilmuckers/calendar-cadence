@@ -41,8 +41,64 @@ struct MeetingRow: View {
     @State private var showNotes = false
 
     var body: some View {
+        if meeting.participation == .declined {
+            declinedRow
+        } else {
+            fullRow
+        }
+    }
+
+    /// A declined meeting a calendar keeps on the agenda: one small greyed-out line (time, struck-through
+    /// title, your note), no attendees or Join. Tap opens it in full; hold to accept after all.
+    private var declinedRow: some View {
         let past = meeting.end <= state.now
-        HStack(spacing: 12) {
+        let note = MarkdownBlocks.firstLine(state.note(for: meeting)?.markdown)
+        return Button { onOpen?() } label: {
+            HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 2)
+                    .strokeBorder(meeting.tint, style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                    .frame(width: 4)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text(meeting.isAllDay ? "All day" : Theme.time(meeting.start)).monospacedDigit()
+                        Text(meeting.title).strikethrough().lineLimit(1)
+                        Text("Declined").font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 5).padding(.vertical, 1)
+                            .background(.white.opacity(0.1), in: Capsule())
+                    }
+                    .font(compact ? .caption : .subheadline)
+                    if let note {
+                        Text(note).font(.caption2).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 4)
+            }
+            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(onOpen == nil)
+        .opacity(past ? 0.35 : 0.6)
+        .fixedSize(horizontal: false, vertical: true)
+        .contextMenu {
+            if !meeting.isCanceled, meeting.end > state.now, state.canRespond(meeting) {
+                Button { Task { try? await state.respond(meeting, .accept) } } label: {
+                    Label("Accept After All", systemImage: "checkmark")
+                }
+                Button { Task { try? await state.respond(meeting, .tentative) } } label: {
+                    Label(RSVP.tentative.label, systemImage: "questionmark")
+                }
+            }
+            if let onOpen {
+                Button(action: onOpen) { Label("Show Details", systemImage: "info.circle") }
+            }
+        }
+        .accessibilityLabel("Declined: \(meeting.title), \(Theme.range(meeting))")
+    }
+
+    private var fullRow: some View {
+        let past = meeting.end <= state.now
+        return HStack(spacing: 12) {
             if let onOpen {
                 Button(action: onOpen) { summary }
                     .buttonStyle(.plain)

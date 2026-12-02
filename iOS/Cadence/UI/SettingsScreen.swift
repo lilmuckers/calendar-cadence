@@ -234,6 +234,18 @@ struct CalendarsScreen: View {
                 Toggle("Hide free", isOn: $state.prefs.filters.hideFree)
                 Toggle("Only events with a join link", isOn: $state.prefs.filters.onlyWithJoinLink)
             }
+            if state.prefs.filters.hideDeclined && !state.calendars.isEmpty {
+                Section {
+                    ForEach(state.calendars) { cal in
+                        Toggle(isOn: Binding(get: { state.isCalendarShowingDeclined(cal.id) },
+                                             set: { state.setCalendar(cal.id, showsDeclined: $0) })) {
+                            Label { Text(cal.title) } icon: { Circle().fill(Color(cal.color)).frame(width: 10, height: 10) }
+                        }
+                    }
+                } header: { Text("Show declined meetings") } footer: {
+                    Text("These calendars keep meetings you declined on the agenda as small greyed-out rows that never alert. Hold one to accept it after all. Calendars from the Mac follow its settings.")
+                }
+            }
         }
         .navigationTitle("Calendars")
         .navigationBarTitleDisplayMode(.inline)
