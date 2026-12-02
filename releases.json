@@ -1,5 +1,35 @@
 [
  {
+  "tag": "v1.0.2",
+  "name": "Cadence 1.0.2",
+  "url": "https://github.com/lilmuckers/calendar-cadence/releases/tag/v1.0.2",
+  "date": "2026-12-02T21:22:50Z",
+  "pre": false,
+  "body": "## Cadence 1.0.2\n\n_Released 2026-12-02 · patch release_\n\n> [!NOTE]\n> Signed with a Developer ID and notarized by Apple.\n\n## What's Changed\n\n### 🖥️ Mac app\n#### ✨ New features\n* Show declined meetings per calendar as greyed-out rows by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/166\n* Back up and restore meeting attachments and notes, re-attached on a new Mac by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/167\n#### 🐛 Fixes and improvements\n* Fix colouring repeating Google meetings failing with an unreadable 403 by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/165\n\n### 📱 iPhone app\n#### ✨ New features\n* Show declined meetings per calendar as greyed-out rows by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/166\n#### 🐛 Fixes and improvements\n* Only send the Mac's skip keys to the Music app's own track by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/163\n* Fix colouring repeating Google meetings failing with an unreadable 403 by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/165\n\n**Full Changelog**: https://github.com/lilmuckers/calendar-cadence/compare/v1.0.1...v1.0.2\n\n## 📥 Install\n\n1. Download **Cadence-1.0.2.dmg** below.\n2. Open it and drag **Cadence** into **Applications**.\n3. Launch Cadence from Applications and allow calendar access when asked.\n\nRequires macOS 14 or later on Apple Silicon.\n\n<details>\n<summary>Downloads and checksums</summary>\n\n| File | What it is |\n|---|---|\n| `Cadence-1.0.2.dmg` | Disk image, drag to Applications |\n| `Cadence-1.0.2.zip` | The same app, zipped (for scripted installs) |\n| `SHA256SUMS.txt` | Checksums for both |\n\n```text\n5f503cd4f82e02c92f69b05b3d90af617356ea98aae361914a1748101e218e13  Cadence-1.0.2.dmg\naff948247a5c6018623308d7cde039b2790f6d60b42c8932cf76bb3d04ace52b  Cadence-1.0.2.zip\n```\n\nCheck a download with `shasum -a 256 -c SHA256SUMS.txt`.\n</details>\n",
+  "assets": [
+   {
+    "name": "Cadence-1.0.2.dmg",
+    "size": 7377120,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v1.0.2/Cadence-1.0.2.dmg"
+   },
+   {
+    "name": "Cadence-1.0.2.zip",
+    "size": 5260412,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v1.0.2/Cadence-1.0.2.zip"
+   },
+   {
+    "name": "Cadence.dmg",
+    "size": 7377120,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v1.0.2/Cadence.dmg"
+   },
+   {
+    "name": "SHA256SUMS.txt",
+    "size": 168,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v1.0.2/SHA256SUMS.txt"
+   }
+  ]
+ },
+ {
   "tag": "v1.0.1",
   "name": "Cadence 1.0.1",
   "url": "https://github.com/lilmuckers/calendar-cadence/releases/tag/v1.0.1",
