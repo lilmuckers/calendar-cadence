@@ -6,7 +6,19 @@ import UniformTypeIdentifiers
 /// their own meeting notes, as a `.cadbackup` file (JSON). For a reinstall, a restored Mac or a new one.
 @MainActor
 enum AttachmentsTransfer {
-    static let fileType = UTType(filenameExtension: AttachmentsBackup.fileExtension, conformingTo: .json) ?? .json
+    /// Declared in Info.plist (UTExportedTypeDeclarations), conforming to public.json.
+    static let fileType = UTType(exportedAs: "com.cadence.calendarmonitor.attachments", conformingTo: .json)
+
+    /// What the Restore panel lets you pick. Besides the declared type: whatever macOS calls a
+    /// .cadbackup file when it hasn't registered the declaration (a build run from elsewhere), so the
+    /// file is never greyed out.
+    static var openableTypes: [UTType] {
+        var types = [fileType, .json]
+        if let byExtension = UTType(filenameExtension: AttachmentsBackup.fileExtension), !types.contains(byExtension) {
+            types.append(byExtension)
+        }
+        return types
+    }
 
     // MARK: Export
 
@@ -33,7 +45,7 @@ enum AttachmentsTransfer {
     static func chooseAndImport(_ state: AppState) {
         let panel = NSOpenPanel()
         panel.title = "Restore Attachments & Notes"
-        panel.allowedContentTypes = [fileType, .json]
+        panel.allowedContentTypes = openableTypes
         panel.allowsMultipleSelection = false
         NSApp.activate()
         guard panel.runModal() == .OK, let url = panel.url else { return }
