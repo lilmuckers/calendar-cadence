@@ -18,6 +18,18 @@
 				<string>com.cadence.calendarmonitor.settings</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Cadence Attachments Backup</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.cadence.calendarmonitor.attachments</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleExecutable</key>
 	<string>Cadence</string>
@@ -76,6 +88,23 @@
 				<key>public.filename-extension</key>
 				<array>
 					<string>cadconf</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.cadence.calendarmonitor.attachments</string>
+			<key>UTTypeDescription</key>
+			<string>Cadence Attachments Backup</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.json</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>cadbackup</string>
 				</array>
 			</dict>
 		</dict>

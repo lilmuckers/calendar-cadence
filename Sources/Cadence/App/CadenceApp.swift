@@ -53,10 +53,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return { [weak self] in self?.welcome?.showNotes(for: version) }
     }
 
-    /// Double-clicking a .cadconf settings file.
+    /// Double-clicking a .cadconf settings file or a .cadbackup attachments backup.
     func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls where url.pathExtension.lowercased() == SettingsArchive.fileExtension {
-            SettingsTransfer.importFile(url, into: state)
+        for url in urls {
+            switch url.pathExtension.lowercased() {
+            case SettingsArchive.fileExtension: SettingsTransfer.importFile(url, into: state)
+            case AttachmentsBackup.fileExtension: AttachmentsTransfer.importFile(url, into: state)
+            default: break
+            }
         }
     }
 
