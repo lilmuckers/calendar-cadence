@@ -4,11 +4,18 @@ import Foundation
 public struct AlertPlanner: Sendable {
     /// How late (after start) a missed alert may still fire, e.g. when the Mac wakes from sleep.
     public var lateGrace: TimeInterval = 60
+    /// How late a meeting that only just turned up (added or moved at the last minute, and fetched
+    /// after its alert time) may still alert: long enough to cover a refresh or two.
+    public var lateArrivalGrace: TimeInterval = 5 * 60
     /// How long after start a snoozed alert may still fire.
     public var snoozeGrace: TimeInterval = 20 * 60
 
     public private(set) var fired: Set<String> = []
     public private(set) var snoozedUntil: [String: Date] = [:]
+    /// Every meeting seen so far, so one that appears later can be told apart from one known all along.
+    public private(set) var seen: Set<String> = []
+    /// Meetings first seen once their alert time had come: they get `lateArrivalGrace` instead of `lateGrace`.
+    public private(set) var arrivedLate: Set<String> = []
 
     public init() {}
 
@@ -23,10 +30,21 @@ public struct AlertPlanner: Sendable {
                 continue
             }
             if fired.contains(meeting.id) { continue }
-            let window = meeting.start.addingTimeInterval(-leadTime)..<meeting.start.addingTimeInterval(lateGrace)
+            let grace = arrivedLate.contains(meeting.id) ? max(lateGrace, lateArrivalGrace) : lateGrace
+            let window = meeting.start.addingTimeInterval(-leadTime)..<meeting.start.addingTimeInterval(grace)
             if window.contains(now) { return meeting }
         }
         return nil
+    }
+
+    /// Record the meetings just fetched. Once `settled` (the first full fetch is done, so this isn't
+    /// launch), a meeting seen for the first time after its alert time is marked as having arrived late.
+    /// Before that everything is simply remembered, so opening Cadence mid-meeting doesn't alert.
+    public mutating func noteArrivals(_ meetings: [Meeting], now: Date, leadTime: TimeInterval, settled: Bool) {
+        for m in meetings where !seen.contains(m.id) {
+            seen.insert(m.id)
+            if settled, !m.isAllDay, now >= m.start.addingTimeInterval(-leadTime) { arrivedLate.insert(m.id) }
+        }
     }
 
     public mutating func markFired(_ meeting: Meeting) {
@@ -44,6 +62,8 @@ public struct AlertPlanner: Sendable {
         let ids = Set(meetings.map(\.id))
         fired = fired.intersection(ids)
         snoozedUntil = snoozedUntil.filter { ids.contains($0.key) }
+        seen = seen.intersection(ids)
+        arrivedLate = arrivedLate.intersection(ids)
     }
 }
 

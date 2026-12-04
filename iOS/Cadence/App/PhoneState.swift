@@ -447,7 +447,8 @@ final class PhoneState {
         let merged = MeetingDeduplicator.dedupe(shown)
         ownAgendaOnlyIDs = prefs.filters.agendaOnlyIDs(in: merged, sources: shown)
         ownMeetings = merged
-        planner.prune(keeping: meetings)
+        planner.prune(keeping: meetings + ownMeetings)
+        planner.noteArrivals(merged, now: Self.clock(), leadTime: alertPrefs.takeoverLeadSeconds, settled: remoteSettled)
         updateLiveActivity()
         updateWidgets()
         sourcesChanged()
@@ -491,14 +492,25 @@ final class PhoneState {
         scheduleBackgroundWork()
     }
 
-    func refreshRemote() async {
-        lastRemoteRefresh = Date()
+    /// Fetch Google, Microsoft and ICS, then rebuild. With `includingFeeds` false, only the Google and
+    /// Microsoft accounts: checked every couple of minutes while open on its own, so a meeting added at
+    /// the last minute still alerts; feeds wait for the 10-minute round.
+    func refreshRemote(includingFeeds: Bool = true) async {
+        let started = Date()
+        lastAccountRefresh = started
+        if includingFeeds { lastRemoteRefresh = started }
+        let targets: [CalendarProvider] = includingFeeds ? providers : googleProviders + microsoftProviders
         await withTaskGroup(of: Void.self) { group in
-            for provider in providers { group.addTask { await provider.refreshRemote() } }
+            for provider in targets { group.addTask { await provider.refreshRemote() } }
         }
+        if includingFeeds { remoteSettled = true }
         refresh()
         scheduleBackgroundWork()
     }
+    @ObservationIgnored private var lastAccountRefresh: Date?
+    static let accountRefreshInterval: TimeInterval = 120
+    /// The first full fetch is done: meetings turning up after this are new, not just loaded at launch.
+    @ObservationIgnored private var remoteSettled = false
 
     func isCalendarEnabled(_ id: String) -> Bool { !prefs.filters.disabledCalendarIDs.contains(id) }
 
@@ -698,7 +710,13 @@ final class PhoneState {
     private func tick() {
         now = Self.clock()
         if let last = lastRefresh, now.timeIntervalSince(last) > 300 { refresh() }
-        if isActive, let last = lastRemoteRefresh, now.timeIntervalSince(last) > 600 { Task { await refreshRemote() } }
+        if isActive, let last = lastRemoteRefresh, now.timeIntervalSince(last) > 600 {
+            Task { await refreshRemote() }
+        } else if isActive, !link.isConnected, let last = lastAccountRefresh,
+                  now.timeIntervalSince(last) > Self.accountRefreshInterval,
+                  !googleProviders.isEmpty || !microsoftProviders.isEmpty {
+            Task { await refreshRemote(includingFeeds: false) }
+        }
         // Connected: the Mac sends alerts. Standalone: plan our own.
         if !link.isConnected { checkAlert() }
         // Previews stay up until dismissed, so a short auto-close can't cut the meltdown preview off.
