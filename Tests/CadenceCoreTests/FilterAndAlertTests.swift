@@ -166,6 +166,33 @@ struct AlertPlannerTests {
         #expect(planner.due(in: [m], now: t0.addingTimeInterval(61), leadTime: 30) == nil)
     }
 
+    @Test func meetingThatTurnsUpLateStillAlerts() {
+        var planner = AlertPlanner()
+        let known = meeting("known", startOffset: 0)
+        planner.noteArrivals([known], now: t0.addingTimeInterval(-600), leadTime: 30, settled: true)
+        // Added at the last minute and only fetched two minutes after it started.
+        let added = meeting("added", startOffset: 0)
+        planner.noteArrivals([known, added], now: t0.addingTimeInterval(120), leadTime: 30, settled: true)
+        #expect(planner.due(in: [known, added], now: t0.addingTimeInterval(120), leadTime: 30) == added)
+        #expect(planner.due(in: [added], now: t0.addingTimeInterval(301), leadTime: 30) == nil)
+        // The one known all along keeps the usual one-minute grace.
+        #expect(planner.due(in: [known], now: t0.addingTimeInterval(120), leadTime: 30) == nil)
+    }
+
+    @Test func launchingMidMeetingDoesNotAlert() {
+        var planner = AlertPlanner()
+        let m = meeting(startOffset: 0)
+        planner.noteArrivals([m], now: t0.addingTimeInterval(120), leadTime: 30, settled: false)
+        #expect(planner.due(in: [m], now: t0.addingTimeInterval(120), leadTime: 30) == nil)
+    }
+
+    @Test func meetingAddedWellAheadIsNotLate() {
+        var planner = AlertPlanner()
+        let m = meeting(startOffset: 600)
+        planner.noteArrivals([m], now: t0, leadTime: 30, settled: true)
+        #expect(planner.arrivedLate.isEmpty)
+    }
+
     @Test func snoozeRefiresLater() {
         var planner = AlertPlanner()
         let m = meeting(startOffset: 30)

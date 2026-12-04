@@ -312,6 +312,7 @@ final class AppState {
             .flatMap { $0.meetings(from: from, to: to) }
             .sorted { ($0.start, $0.end, $0.title) < ($1.start, $1.end, $1.title) }
         planner.prune(keeping: allMeetings)
+        planner.noteArrivals(allMeetings, now: Date(), leadTime: prefs.takeoverLeadSeconds, settled: sourcesSettled)
         reattachMovedMeetings()
         enrichments.mutate { $0.refreshMeetings(from: allMeetings) }
         enrichments.prune()
@@ -912,26 +913,41 @@ final class AppState {
         }
     }
 
-    /// Fetch every network source (ICS feeds, Google), then rebuild.
-    /// Wake, network-back, the 10-minute timer and sign-ins can all ask at once. One fetch runs at a
-    /// time; a request that arrives meanwhile runs once more when it finishes (it may want newer data).
-    func refreshRemote() async {
+    /// Fetch every network source (ICS feeds, Google, Microsoft), then rebuild. With `includingFeeds`
+    /// false, only the Google and Microsoft accounts: they're checked every couple of minutes, so a
+    /// meeting added at the last minute still alerts, while feeds (often someone else's server) wait
+    /// for the 10-minute round.
+    /// Wake, network-back, the timers and sign-ins can all ask at once. One fetch runs at a time; a
+    /// request that arrives meanwhile runs once more when it finishes (it may want newer data).
+    func refreshRemote(includingFeeds: Bool = true) async {
         if remoteInFlight {
             remoteAgain = true
+            againWithFeeds = againWithFeeds || includingFeeds
             return
         }
         remoteInFlight = true
         defer { remoteInFlight = false }
+        var feeds = includingFeeds
         repeat {
             remoteAgain = false
-            lastRemoteRefresh = Date()
+            againWithFeeds = false
+            let started = Date()
+            lastAccountRefresh = started
+            if feeds { lastRemoteRefresh = started }
+            let targets: [CalendarProvider] = feeds ? providers : googleProviders + microsoftProviders
             await withTaskGroup(of: Void.self) { group in
-                for provider in providers { group.addTask { await provider.refreshRemote() } }
+                for provider in targets { group.addTask { await provider.refreshRemote() } }
             }
             refresh()
-            await refreshInvites()
+            // Invites can wait for the full round: they're a fetch of their own per account.
+            if feeds { await refreshInvites() }
+            feeds = againWithFeeds
         } while remoteAgain
     }
+    /// How often the Google and Microsoft accounts are checked between full refreshes.
+    static let accountRefreshInterval: TimeInterval = 120
+    @ObservationIgnored private var lastAccountRefresh: Date?
+    @ObservationIgnored private var againWithFeeds = false
     @ObservationIgnored private var remoteInFlight = false
     @ObservationIgnored private var remoteAgain = false
 
@@ -1045,7 +1061,12 @@ final class AppState {
         if !menuOpen {
             // Belt and braces: EventKit notifies on change, but refetch every 5 minutes anyway.
             if let last = lastRefresh, t.timeIntervalSince(last) > 300 { refresh() }
-            if let last = lastRemoteRefresh, t.timeIntervalSince(last) > 600 { Task { await refreshRemote() } }
+            if let last = lastRemoteRefresh, t.timeIntervalSince(last) > 600 {
+                Task { await refreshRemote() }
+            } else if let last = lastAccountRefresh, t.timeIntervalSince(last) > Self.accountRefreshInterval,
+                      !googleProviders.isEmpty || !microsoftProviders.isEmpty {
+                Task { await refreshRemote(includingFeeds: false) }
+            }
         }
         checkAlert()
         if !menuOpen { checkEarlyEnd(t) }
