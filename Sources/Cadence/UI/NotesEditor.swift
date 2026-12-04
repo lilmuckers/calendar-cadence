@@ -552,7 +552,7 @@ struct NotesReviewView: View {
         panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
         panel.nameFieldStringValue = NoteExport.filename(note)
         panel.canCreateDirectories = true
-        panel.level = .modalPanel
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1) // above the drawer
         NSApp.activate(ignoringOtherApps: true)
         let text = NoteExport.markdown(note, meeting: meeting)
         panel.begin { response in
