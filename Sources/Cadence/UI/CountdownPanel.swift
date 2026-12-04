@@ -12,7 +12,7 @@ final class FloatingPanel: NSPanel {
             defer: false
         )
         isFloatingPanel = true
-        level = .floating
+        level = .statusBar
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isMovableByWindowBackground = true
         backgroundColor = .clear
