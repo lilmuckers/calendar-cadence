@@ -124,7 +124,13 @@ public struct EnrichmentLink: Codable, Equatable, Identifiable, Sendable {
     public init(id: String, title: String, url: URL, note: String? = nil) {
         self.id = id; self.title = title; self.url = url; self.note = note
     }
-    public var host: String { url.scheme == "mailto" ? "Email" : (url.host ?? url.absoluteString).replacingOccurrences(of: "www.", with: "") }
+    public var host: String {
+        switch url.scheme?.lowercased() {
+        case "mailto": return "Email"
+        case "file": return "File"
+        default: return (url.host ?? url.absoluteString).replacingOccurrences(of: "www.", with: "")
+        }
+    }
 
     /// The name to show for the link: a fetched page title (e.g. OpenGraph) when there is one,
     /// then the title it was given, and only then the domain.
@@ -744,7 +750,19 @@ public enum AgendaTimeline {
 public enum EnrichmentParser {
     public static let maxItems = 100
     public static let maxMarkdown = 20_000
-    public static let allowedSchemes: Set<String> = ["http", "https", "mailto"]
+    /// Schemes a link may not use: they run script or carry their content inline rather than pointing
+    /// at something. Everything else (web, email, local files, app links like `obsidian://`) is allowed;
+    /// links only open when the user clicks them.
+    public static let blockedSchemes: Set<String> = ["javascript", "vbscript", "data", "blob", "about"]
+
+    /// A link url an assistant may attach: has a scheme that isn't blocked, and something after it.
+    public static func linkURL(_ raw: String) -> URL? {
+        guard let url = URL(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let scheme = url.scheme?.lowercased(), !blockedSchemes.contains(scheme),
+              url.absoluteString.count > scheme.count + 1 else { return nil }
+        if scheme == "file" && url.path.isEmpty { return nil }
+        return url
+    }
 
     public static func parse(kind: String, _ value: JSONValue, seed: String) throws -> EnrichmentContent {
         guard let k = EnrichmentKind(rawValue: kind) else {
@@ -830,12 +848,14 @@ public enum EnrichmentParser {
 
     private static func link(_ v: JSONValue, ids: inout IDs) throws -> EnrichmentLink {
         guard let raw = (v["url"]?.stringValue ?? v.stringValue)?.trimmingCharacters(in: .whitespaces),
-              let url = URL(string: raw), let scheme = url.scheme?.lowercased(), allowedSchemes.contains(scheme) else {
-            throw MCPToolError("Each link needs a url starting with http://, https:// or mailto:.")
+              let url = linkURL(raw) else {
+            throw MCPToolError("Each link needs a url with a scheme, e.g. https://, mailto:, file:// or an app link "
+                + "(javascript:, data:, vbscript:, blob: and about: aren't allowed).")
         }
         // Assistants name links as they name sources ("name"), or call it a label; accept those too
         // rather than dropping the name and showing just the domain.
-        let title = text(v["title"]) ?? text(v["name"]) ?? text(v["label"]) ?? text(v["text"]) ?? url.host ?? raw
+        let title = text(v["title"]) ?? text(v["name"]) ?? text(v["label"]) ?? text(v["text"])
+            ?? (url.isFileURL ? url.lastPathComponent.nilIfEmpty : nil) ?? url.host ?? raw
         return EnrichmentLink(id: ids.next(v["id"], url.absoluteString), title: title, url: url, note: text(v["note"]))
     }
 
@@ -854,9 +874,13 @@ public enum EnrichmentParser {
         guard list.count <= maxSources else { throw MCPToolError("sources is limited to \(maxSources).") }
         return list.compactMap { v -> EnrichmentSource? in
             let rawURL = text(v["url"]) ?? text(v["link"]) ?? text(v).flatMap { $0.contains("://") || $0.hasPrefix("mailto:") ? $0 : nil }
-            let url = rawURL.flatMap(URL.init(string:)).flatMap { u in u.scheme.map { allowedSchemes.contains($0.lowercased()) } == true ? u : nil }
+            let url = rawURL.flatMap(linkURL)
             let name = text(v["name"]) ?? text(v["title"]) ?? (rawURL == nil ? text(v) : nil)
-                ?? url.map { $0.scheme == "mailto" ? $0.absoluteString.replacingOccurrences(of: "mailto:", with: "") : ($0.host ?? $0.absoluteString) }
+                ?? url.map { u in
+                    if u.scheme?.lowercased() == "mailto" { return u.absoluteString.replacingOccurrences(of: "mailto:", with: "") }
+                    if u.isFileURL, let file = u.lastPathComponent.nilIfEmpty { return file }
+                    return u.host ?? u.absoluteString
+                }
             guard let name else { return nil }
             let detail = text(v["description"]) ?? text(v["detail"]) ?? text(v["note"]) ?? text(v["used_for"])
             return EnrichmentSource(id: "", name: String(name.prefix(120)), url: url, detail: detail.map { String($0.prefix(500)) })

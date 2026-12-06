@@ -37,11 +37,16 @@ struct EnrichmentTests {
         #expect(throws: MCPToolError.self) { try EnrichmentParser.parse(kind: "checklist", ["items": []], seed: "") }
     }
 
-    @Test func linksOnlyAllowWebAndMail() throws {
-        let ok = try EnrichmentParser.parse(kind: "links", ["items": [["title": "Doc", "url": "https://docs.example.com/x"], "mailto:a@b.co"]], seed: "")
+    @Test func linksAllowWebMailFilesAndAppLinks() throws {
+        let ok = try EnrichmentParser.parse(kind: "links", ["items": [
+            ["title": "Doc", "url": "https://docs.example.com/x"], "mailto:a@b.co",
+            "file:///Users/me/Documents/Q3%20plan.pdf", ["title": "Vault", "url": "obsidian://open?vault=work"], "zoommtg://x",
+        ]], seed: "")
         guard case .links(let links) = ok else { Issue.record("not links"); return }
-        #expect(links.count == 2 && links[0].host == "docs.example.com" && links[1].host == "Email")
-        for bad in ["file:///etc/passwd", "javascript:alert(1)", "zoommtg://x", "not a url"] {
+        #expect(links.count == 5 && links[0].host == "docs.example.com" && links[1].host == "Email")
+        #expect(links[2].host == "File" && links[2].title == "Q3 plan.pdf" && links[2].url.isFileURL)
+        #expect(links[3].url.scheme == "obsidian" && links[3].title == "Vault")
+        for bad in ["javascript:alert(1)", "JavaScript:alert(1)", "data:text/html,hi", "vbscript:x", "about:blank", "file://", "not a url", ""] {
             #expect(throws: MCPToolError.self) { try EnrichmentParser.parse(kind: "links", [["url": .string(bad)]], seed: "") }
         }
     }
@@ -145,7 +150,7 @@ struct EnrichmentTests {
         #expect(throws: MCPToolError.self) { try EnrichmentParser.parse(kind: "pre_read", ["focus": ["Dates"]], seed: "") }
         #expect(throws: MCPToolError.self) { try EnrichmentParser.parse(kind: "pre_read", ["summary": "   "], seed: "") }
         #expect(throws: MCPToolError.self) {
-            try EnrichmentParser.parse(kind: "pre_read", ["summary": "x", "links": [["url": "file:///etc/passwd"]]], seed: "")
+            try EnrichmentParser.parse(kind: "pre_read", ["summary": "x", "links": [["url": "javascript:alert(1)"]]], seed: "")
         }
         #expect(throws: MCPToolError.self) {
             try EnrichmentParser.parse(kind: "pre_read", ["summary": .string(String(repeating: "a", count: EnrichmentParser.maxMarkdown + 1))], seed: "")
@@ -419,21 +424,23 @@ struct EnrichmentTests {
             "https://wiki.example.com/page",
             ["title": "Sam's email", "url": "javascript:alert(1)", "note": "Budget"],
             "Own knowledge",
+            "file:///Users/me/Notes/brief.md",
             ["description": "no name or url"],
         ]])
         let id = try #require(r["enrichment"]?["id"]?.stringValue)
         let sources = try #require(book.enrichment(id: id)?.sources)
-        #expect(sources.map(\.name) == ["Q3 plan", "wiki.example.com", "Sam's email", "Own knowledge"])
-        #expect(sources.map(\.id) == ["1", "2", "3", "4"])
+        #expect(sources.map(\.name) == ["Q3 plan", "wiki.example.com", "Sam's email", "Own knowledge", "brief.md"])
+        #expect(sources.map(\.id) == ["1", "2", "3", "4", "5"])
+        #expect(sources[4].url?.isFileURL == true)
         #expect(sources[0].detail == "Launch dates" && sources[2].url == nil && sources[2].detail == "Budget")
-        #expect(r["enrichment"]?["sources"]?.arrayValue?.count == 4)
+        #expect(r["enrichment"]?["sources"]?.arrayValue?.count == 5)
 
         // Updating content without sources keeps them; passing sources replaces them.
         let call = { (args: [String: JSONValue]) in
             try EnrichmentTools.call("update_enrichment", args, book: &book, meeting: { _ in m }, client: "Claude", now: t0)
         }
         _ = try call(["enrichment_id": .string(id), "content": ["text": "Hello"]])
-        #expect(book.enrichment(id: id)?.sources.count == 4)
+        #expect(book.enrichment(id: id)?.sources.count == 5)
         _ = try call(["enrichment_id": .string(id), "sources": [["name": "Only one"]]])
         #expect(book.enrichment(id: id)?.sources.map(\.name) == ["Only one"])
         _ = try call(["enrichment_id": .string(id), "sources": []])
