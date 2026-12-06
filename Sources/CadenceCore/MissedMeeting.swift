@@ -62,18 +62,38 @@ public enum ActivityPlanner {
         meeting.start <= now && now < meeting.end
     }
 
+    /// - `nextWithin`: while a meeting is on, the next one takes over once it starts within this
+    ///   long (so back-to-backs always show what's coming).
+    /// - `showInProgress`: a meeting without a link counts down to its end once it's on; off, it
+    ///   drops out when it starts.
+    /// - `keepJoined`: a joined meeting stays, counting down to its start and then its end, instead
+    ///   of dropping out.
     public static func focus(meetings: [Meeting], now: Date, isHidden: (Meeting) -> Bool,
-                             hasJoined: (Meeting) -> Bool, linger: MissedMeetingLinger) -> Focus? {
-        let gone: (Meeting) -> Bool = { m in
+                             hasJoined: (Meeting) -> Bool, linger: MissedMeetingLinger,
+                             nextWithin: TimeInterval = 600, showInProgress: Bool = true,
+                             keepJoined: Bool = false) -> Focus? {
+        func kept(_ m: Meeting) -> Bool { keepJoined && tracksJoin(m) && hasJoined(m) }
+        func gone(_ m: Meeting) -> Bool {
             if isHidden(m) { return true }
-            guard tracksJoin(m) else { return false }
+            if kept(m) { return false }
+            guard tracksJoin(m) else { return !showInProgress && m.start <= now }
             if hasJoined(m) { return true }
             return m.start <= now && now >= linger.hideDate(start: m.start, end: m.end)
         }
-        guard let f = PanelPlanner.focus(meetings: meetings, now: now, isHidden: gone, withinMinutes: 0, showDuringMeetings: true)
-        else { return nil }
-        let m = f.meeting
-        guard tracksJoin(m) else { return Focus(meeting: m, live: f.live, missedUntil: nil) }
-        return Focus(meeting: m, live: false, missedUntil: linger.hideDate(start: m.start, end: m.end))
+        let cal = Calendar.current
+        let timed = meetings.filter { !$0.isAllDay && !gone($0) }
+        let next = timed.first { $0.start > now && cal.isDate($0.start, inSameDayAs: now) }
+        let chosen: Meeting
+        if let live = timed.last(where: { $0.isInProgress(at: now) }) {
+            if let next, next.start.timeIntervalSince(now) <= nextWithin { chosen = next } else { chosen = live }
+        } else if let next {
+            chosen = next
+        } else {
+            return nil
+        }
+        guard tracksJoin(chosen), !kept(chosen) else {
+            return Focus(meeting: chosen, live: chosen.isInProgress(at: now), missedUntil: nil)
+        }
+        return Focus(meeting: chosen, live: false, missedUntil: linger.hideDate(start: chosen.start, end: chosen.end))
     }
 }

@@ -1300,7 +1300,7 @@ final class PhoneState {
     @ObservationIgnored private var lastWidgetPayload: WidgetSchedule?
 
     /// Live Activity (Lock Screen, StandBy, Dynamic Island): a countdown once the next meeting is within
-    /// `liveActivityLeadMinutes`. iOS only lets an app start one while it's open, so when leaving
+    /// `liveActivityLeadMinutes`, then to its end while it's on. iOS only lets an app start one while it's open, so when leaving
     /// (`leaving`) one for a later meeting today starts early, showing the start time, and turns into
     /// the countdown by itself at the lead time.
     private func updateLiveActivity(leaving: Bool = false) {
@@ -1308,15 +1308,23 @@ final class PhoneState {
         let now = Date()
         let lead = Double(prefs.liveActivityLeadMinutes) * 60
         // Focus time or a break with no meeting close: count that down instead.
-        let segment = schedule.enabled
-            ? daySegments(from: Calendar.current.startOfDay(for: now)).first { $0.contains(now) && $0.countsDown } : nil
-        // Unlike the desk, a joined meeting drops out, and a missed one once it's lingered long enough.
+        // Only in its last few minutes (`liveActivityMomentMinutes`), unless set to show all along.
+        let momentLead = prefs.liveActivityMomentMinutes
+        let segment = schedule.enabled && momentLead != 0
+            ? daySegments(from: Calendar.current.startOfDay(for: now)).first {
+                $0.contains(now) && $0.countsDown && (momentLead < 0 || $0.end.timeIntervalSince(now) <= Double(momentLead) * 60)
+            } : nil
+        // A missed meeting drops out once it's lingered long enough; a joined one counts down to its
+        // end (or drops out, with "In progress" off). The next meeting wins once it's within the lead.
         let hidden = suppressed
         let plan = ActivityPlanner.focus(meetings: meetings, now: now, isHidden: { hidden.contains($0.id) },
-                                         hasJoined: hasJoined, linger: prefs.liveActivityMissedLinger)
-        let meetingDue = plan.map { $0.live || $0.meeting.start.timeIntervalSince(now) <= max(lead, WidgetSchedule.momentYield) } ?? false
+                                         hasJoined: hasJoined, linger: prefs.liveActivityMissedLinger,
+                                         nextWithin: lead, showInProgress: prefs.liveActivityInProgress,
+                                         keepJoined: prefs.liveActivityInProgress)
+        let meetingDue = plan.map { $0.live || $0.meeting.start.timeIntervalSince(now) <= lead } ?? false
         if let segment, !meetingDue {
-            liveActivity.show(segment: segment, next: plan?.meeting ?? next)
+            liveActivity.show(segment: segment, next: plan?.meeting ?? next,
+                              ringFrom: momentLead < 0 ? nil : segment.end.addingTimeInterval(-Double(momentLead) * 60))
             return
         }
         guard let f = plan else { liveActivity.end(); return }

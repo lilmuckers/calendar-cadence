@@ -95,4 +95,31 @@ struct MissedMeetingTests {
         #expect(ActivityPlanner.tapJoins(nine, at: nine.end.addingTimeInterval(-1)))
         #expect(!ActivityPlanner.tapJoins(nine, at: nine.end))
     }
+
+    // Issue #170: a joined meeting counts down to its end, and back-to-backs show what's next.
+    @Test func joinedMeetingCountsDownToItsEndWhenKept() {
+        let f = ActivityPlanner.focus(meetings: [m("a", at: -3)], now: now, isHidden: { _ in false },
+                                      hasJoined: { _ in true }, linger: .fiveMinutes, keepJoined: true)
+        #expect(f?.meeting.id == "a")
+        #expect(f?.live == true)
+        #expect(f?.missedUntil == nil)
+    }
+
+    @Test func nextMeetingWinsWithinTheLead() {
+        let ms = [m("a", at: -10, link: false), m("b", at: 20, link: false)]
+        let plan: (TimeInterval) -> String? = { within in
+            ActivityPlanner.focus(meetings: ms, now: now, isHidden: { _ in false }, hasJoined: { _ in false },
+                                  linger: .fiveMinutes, nextWithin: within)?.meeting.id
+        }
+        #expect(plan(600) == "a")
+        #expect(plan(25 * 60) == "b")
+    }
+
+    @Test func meetingInProgressDropsOutWhenNotShown() {
+        let f = ActivityPlanner.focus(meetings: [m("a", at: -3, link: false), m("b", at: 60, link: false)], now: now,
+                                      isHidden: { _ in false }, hasJoined: { _ in false }, linger: .fiveMinutes,
+                                      showInProgress: false)
+        #expect(f?.meeting.id == "b")
+        #expect(f?.live == false)
+    }
 }
