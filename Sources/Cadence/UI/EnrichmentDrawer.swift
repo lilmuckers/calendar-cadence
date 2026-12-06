@@ -23,6 +23,16 @@ final class DrawerPanel: NSPanel {
 
     override var canBecomeKey: Bool { acceptsKey }
     override var canBecomeMain: Bool { false }
+
+    /// The controller is the only thing that sizes the drawer, and never past its screen. A frame
+    /// bigger than every screen comes from a runaway layout pass (#162), so it's refused.
+    override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        let limit = NSScreen.screens.reduce(NSSize.zero) {
+            NSSize(width: max($0.width, $1.frame.width), height: max($0.height, $1.frame.height))
+        }
+        if !NSScreen.screens.isEmpty, frameRect.width > limit.width || frameRect.height > limit.height { return }
+        super.setFrame(frameRect, display: flag)
+    }
 }
 
 @MainActor
@@ -55,8 +65,17 @@ final class EnrichmentDrawerController {
             .environment(state)
         let host = NSHostingView(rootView: view)
         host.sizingOptions = []
+        host.safeAreaRegions = []
         host.autoresizingMask = [.width, .height]
-        panel.contentView = host
+        // The hosting view sits inside a plain container rather than being the content view: as the
+        // content view, SwiftUI resizes the window itself after each layout of an animated change
+        // (NSHostingView.updateAnimatedWindowSize), and with the drawer's springs and the notes
+        // split that could feed back into an endless Update Constraints loop that AppKit ends by
+        // aborting (#162). The controller alone sets the panel's frame.
+        let container = NSView(frame: panel.contentRect(forFrameRect: panel.frame))
+        host.frame = container.bounds
+        container.addSubview(host)
+        panel.contentView = container
     }
 
     /// Opens the drawer for a meeting (from the menu bar or countdown panel).
