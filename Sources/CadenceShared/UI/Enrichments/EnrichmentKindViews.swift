@@ -132,6 +132,7 @@ struct LinksView: View {
     static func symbol(_ url: URL) -> String {
         let s = url.absoluteString.lowercased()
         if url.scheme == "mailto" { return "envelope" }
+        if url.isFileURL { return url.hasDirectoryPath ? "folder" : "doc" }
         if s.contains("docs.google.com/spreadsheets") || s.contains(".xlsx") || s.contains("sheet") { return "tablecells" }
         if s.contains("docs.google.com/presentation") || s.contains(".pptx") || s.contains("slides") || s.contains("figma") { return "rectangle.on.rectangle" }
         if s.contains("github") || s.contains("gitlab") { return "chevron.left.forwardslash.chevron.right" }

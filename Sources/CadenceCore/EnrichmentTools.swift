@@ -152,7 +152,7 @@ public enum EnrichmentTools {
             "type": "object",
             "properties": [
                 "name": ["type": "string", "description": "What it is, e.g. \"Q3 planning doc\" or \"Email from Sam, 12 Nov\"."],
-                "url": ["type": "string", "description": "Link to it (http/https/mailto), if it has one."],
+                "url": ["type": "string", "description": "Link to it (https, mailto, file:// or an app link), if it has one."],
                 "description": ["type": "string", "description": "What you got from it, e.g. \"Launch dates and owners\"."],
             ],
             "required": ["name"],
@@ -166,7 +166,7 @@ public enum EnrichmentTools {
 
     static let contentDescription = """
     Shape depends on kind. markdown: {"text": "# Heading\\n- bullets, **bold**, [links](https://…), - [ ] tasks"}. \
-    links: {"items": [{"title" (the link's name, shown instead of its domain), "url" (http/https/mailto), "note"?}]}. \
+    links: {"items": [{"title" (the link's name, shown instead of its domain), "url" (https, mailto, file:// for a local file, or an app link), "note"?}]}. \
     checklist: {"items": ["text", …] or [{"id"?, "text"}]} (the user ticks them). \
     bingo: {"squares": ["synergy", "circle back", …], "size"?: 3-5 (default 5), "free_centre"?: true} — \
     needs at least size²−1 squares; extras are sampled per meeting. \
