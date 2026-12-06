@@ -44,7 +44,14 @@ struct PhonePrefs: Codable, Equatable {
 
     // Live Activity on the Lock Screen / StandBy.
     var liveActivityEnabled = true
-    var liveActivityLeadMinutes = 30
+    /// How long before a meeting it appears. While one is on, the next takes over once it's this close.
+    var liveActivityLeadMinutes = 25
+    /// Once a meeting's on (joined, or one without a link), count down to its end.
+    var liveActivityInProgress = true
+    /// Focus time and breaks: shown for this many minutes before they end. 0 = never, -1 = all along.
+    var liveActivityMomentMinutes = 10
+    /// Bumped when the Live Activity defaults change, to move people off old defaults they never picked.
+    var liveActivityRevision = 1
     /// A meeting with a link that started without a join counts up in red, then goes away after this.
     var liveActivityMissedLinger: MissedMeetingLinger = .fiveMinutes
     /// When that time's up, say "Missed" (with a disappointed icon) on the Lock Screen for a while
@@ -111,6 +118,14 @@ extension PhonePrefs {
         announceAlerts = v(.announceAlerts, d.announceAlerts)
         liveActivityEnabled = v(.liveActivityEnabled, d.liveActivityEnabled)
         liveActivityLeadMinutes = v(.liveActivityLeadMinutes, d.liveActivityLeadMinutes)
+        liveActivityInProgress = v(.liveActivityInProgress, d.liveActivityInProgress)
+        liveActivityMomentMinutes = v(.liveActivityMomentMinutes, d.liveActivityMomentMinutes)
+        liveActivityRevision = v(.liveActivityRevision, 0)
+        if liveActivityRevision < 1 {
+            // Issue #170: the old default of 30 minutes was too keen; 25 is the new one.
+            if liveActivityLeadMinutes == 30 { liveActivityLeadMinutes = d.liveActivityLeadMinutes }
+            liveActivityRevision = d.liveActivityRevision
+        }
         liveActivityMissedLinger = v(.liveActivityMissedLinger, d.liveActivityMissedLinger)
         liveActivityShowsMissed = v(.liveActivityShowsMissed, d.liveActivityShowsMissed)
         widgetShowsTomorrow = v(.widgetShowsTomorrow, d.widgetShowsTomorrow)

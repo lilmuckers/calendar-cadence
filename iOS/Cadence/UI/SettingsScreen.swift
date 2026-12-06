@@ -547,20 +547,35 @@ private struct LockScreenScreen: View {
         Form {
             Section {
                 Toggle("Live Activity", isOn: $state.prefs.liveActivityEnabled)
-                Picker("Count down from", selection: $state.prefs.liveActivityLeadMinutes) {
-                    ForEach([10, 15, 30, 60, 120], id: \.self) { Text($0 >= 60 ? "\($0 / 60) h before" : "\($0) min before").tag($0) }
-                }
-                .disabled(!state.prefs.liveActivityEnabled)
             } header: { Text("Dynamic Island, Lock Screen & StandBy") } footer: {
-                Text("A countdown to your next meeting with a Join button. Before the countdown starts it shows when the meeting begins.")
+                Text("A countdown to your next meeting with a Join button.")
             }
+            Section {
+                Picker("Show from", selection: $state.prefs.liveActivityLeadMinutes) {
+                    ForEach([5, 10, 15, 25, 30, 60, 120], id: \.self) { Text($0 >= 60 ? "\($0 / 60) h before" : "\($0) min before").tag($0) }
+                }
+                Toggle("Count down to the end", isOn: $state.prefs.liveActivityInProgress)
+            } header: { Text("Meetings") } footer: {
+                Text("Before the countdown starts it shows when the meeting begins. Once a meeting's on it counts down to the end, unless the next one is already within the time above: back to back, the next meeting always wins.")
+            }
+            .disabled(!state.prefs.liveActivityEnabled)
+            Section {
+                Picker("Show", selection: $state.prefs.liveActivityMomentMinutes) {
+                    Text("Never").tag(0)
+                    ForEach([5, 10, 15, 30], id: \.self) { Text("Last \($0) min").tag($0) }
+                    Text("All along").tag(-1)
+                }
+            } header: { Text("Focus time & breaks") } footer: {
+                Text("Counts down to the end of a focus stretch or break from your working hours. iOS only lets Cadence start it while the app is open.")
+            }
+            .disabled(!state.prefs.liveActivityEnabled)
             Section {
                 Picker("Missed meeting goes", selection: $state.prefs.liveActivityMissedLinger) {
                     ForEach(MissedMeetingLinger.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
                 Toggle("Then show \u{201C}Missed\u{201D}", isOn: $state.prefs.liveActivityShowsMissed)
             } header: { Text("Joined & missed meetings") } footer: {
-                Text("A meeting goes away once you join it, here or on your Mac. If it starts and nobody joins, the countdown turns red and counts on, then goes — or says \u{201C}Missed\u{201D} on the Lock Screen for a while. iOS doesn't always wake Cadence on time to take it down while it's closed.")
+                Text("Once you join a meeting, here or on your Mac, it counts down to its end (or goes away, with \u{201C}Count down to the end\u{201D} off). If it starts and nobody joins, the countdown turns red and counts on, then goes — or says \u{201C}Missed\u{201D} on the Lock Screen for a while. iOS doesn't always wake Cadence on time to take it down while it's closed.")
             }
             .disabled(!state.prefs.liveActivityEnabled)
             Section {

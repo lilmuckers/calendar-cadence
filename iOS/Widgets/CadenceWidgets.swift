@@ -25,9 +25,11 @@ struct MeetingLiveActivity: Widget {
             return DynamicIsland {
                 // Icon left, countdown right, and the meeting with its Join button across the bottom,
                 // so nothing has to squeeze in beside the camera.
+                // Both sides share a height and centre on it, so the icon lines up with the countdown.
                 DynamicIslandExpandedRegion(.leading) {
                     StateIcon(state: s, height: 30)
-                        .padding(.leading, 6).padding(.top, 2)
+                        .frame(height: Self.expandedTopHeight)
+                        .padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 0) {
@@ -40,7 +42,7 @@ struct MeetingLiveActivity: Widget {
                             .foregroundStyle(s.missed() ? Color.missed : .white)
                     }
                     .lineLimit(1)
-                    .frame(maxWidth: 110, alignment: .trailing)
+                    .frame(maxWidth: 110, minHeight: Self.expandedTopHeight, alignment: .trailing)
                     .padding(.trailing, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
@@ -58,27 +60,51 @@ struct MeetingLiveActivity: Widget {
             } compactLeading: {
                 // The Mac's menu bar icon: calm, then nervous at 15 min, panicking at 5.
                 StateIcon(state: s, height: 16)
+                    .frame(maxHeight: .infinity, alignment: .center)
+                    .padding(.leading, 2)
             } compactTrailing: {
-                Countdown(state: s, stale: stale).monospacedDigit().frame(maxWidth: 56)
+                // A timer Text takes all the width it's offered and draws left-aligned, so pin it right.
+                Countdown(state: s, stale: stale)
+                    .font(.body.weight(.semibold)).monospacedDigit()
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 56, maxHeight: .infinity, alignment: .trailing)
                     .foregroundStyle(s.countdownTint(stale: stale))
+                    .padding(.trailing, 2)
             } minimal: {
-                if s.gone() {
-                    StateIcon(state: s, height: 15)
-                } else if s.missed() {
-                    Countdown(state: s, stale: stale).monospacedDigit().font(.caption2.weight(.semibold))
-                        .foregroundStyle(Color.missed).frame(maxWidth: 36)
-                } else if s.counting(stale: stale) {
-                    // Minutes left, ticking: shown when another app also has a Live Activity.
-                    Text(timerInterval: Date()...max(Date(), s.target), countsDown: true, showsHours: false)
-                        .monospacedDigit().font(.caption2.weight(.semibold)).foregroundStyle(s.tint)
-                        .frame(maxWidth: 36)
-                } else {
-                    StateIcon(state: s, height: 15)
-                }
+                // The bubble beside the island when another app's activity has it: the icon with a
+                // ring running down to the time.
+                RingBubble(state: s, stale: stale)
             }
             .widgetURL(s.isMoment ? URL(string: "cadence-companion://open") : s.tapURL)
             .keylineTint(s.tint)
         }
+    }
+}
+
+extension MeetingLiveActivity {
+    /// Height of the expanded island's top row (icon left, countdown right).
+    static let expandedTopHeight: CGFloat = 40
+}
+
+/// The minimal (secondary) island: the icon inside a ring that empties as the countdown runs out.
+private struct RingBubble: View {
+    let state: MeetingActivityAttributes.ContentState
+    let stale: Bool
+
+    var body: some View {
+        ZStack {
+            if let range = state.ringRange(stale: stale) {
+                ProgressView(timerInterval: range, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
+                    .progressViewStyle(.circular)
+                    .labelsHidden()
+                    .tint(state.tint)
+            } else if state.missed() {
+                // Started without a join: a full red ring.
+                Circle().strokeBorder(Color.missed, lineWidth: 2.5)
+            }
+            StateIcon(state: state, height: 12)
+        }
+        .frame(width: 24, height: 24)
     }
 }
 
@@ -245,6 +271,15 @@ extension Color {
 
 extension MeetingActivityAttributes.ContentState {
     var tint: Color { Color(red: red, green: green, blue: blue) }
+
+    /// What the minimal island's ring runs over: from when the countdown took over (the start, for a
+    /// meeting that's on) to the time it's counting to. Nil when there's no countdown to show.
+    func ringRange(stale: Bool, now: Date = Date()) -> ClosedRange<Date>? {
+        guard !gone(now: now), !missed(now: now), counting(stale: stale, now: now) else { return nil }
+        let from = live && !isMoment ? start : countdownFrom
+        guard from < target else { return nil }
+        return from...target
+    }
 
     /// The countdown's colour in the Dynamic Island.
     func countdownTint(stale: Bool) -> Color {

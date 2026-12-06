@@ -63,8 +63,9 @@ final class LiveActivityController {
         return min(state.nextMoodChange(after: now) ?? state.end, state.end)
     }
 
-    /// Counts down a focus stretch or break, with the mascot in the matching pose.
-    func show(segment: WidgetSegment, next: Meeting?) {
+    /// Counts down a focus stretch or break, with the mascot in the matching pose. `ringFrom`: where
+    /// the minimal island's ring starts (when the stretch started showing).
+    func show(segment: WidgetSegment, next: Meeting?, ringFrom: Date? = nil) {
         let pose = segment.pose
         let tint: (Double, Double, Double) = switch pose {
         case .focus: (0.45, 0.72, 1.0)
@@ -77,7 +78,7 @@ final class LiveActivityController {
             calendarTitle: "Cadence", serviceName: nil, serviceSymbol: nil, location: nil, hasLink: false,
             red: tint.0, green: tint.1, blue: tint.2,
             nextTitle: next?.title, nextStart: next?.start, joinsOn: nil,
-            countdownFrom: segment.start, nervousFrom: nil, panicFrom: nil, mood: .calm,
+            countdownFrom: max(segment.start, ringFrom ?? segment.start), nervousFrom: nil, panicFrom: nil, mood: .calm,
             iconRed: tint.0, iconGreen: tint.1, iconBlue: tint.2,
             pose: pose, momentDetail: segment.detail)
         guard state != lastState else { return }

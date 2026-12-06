@@ -272,4 +272,18 @@ struct MissedActivityTests {
         #expect(decoded.liveActivityShowsMissed == false)
         #expect(PhonePrefs().liveActivityMissedLinger == .fiveMinutes)
     }
+
+    // Issue #170: 25 minutes is the new default; an old untouched 30 moves to it, a picked value stays.
+    @Test func leadDefaultMigrates() throws {
+        let old = try JSONDecoder().decode(PhonePrefs.self, from: Data(#"{"liveActivityLeadMinutes": 30}"#.utf8))
+        #expect(old.liveActivityLeadMinutes == 25)
+        let picked = try JSONDecoder().decode(PhonePrefs.self, from: Data(#"{"liveActivityLeadMinutes": 60}"#.utf8))
+        #expect(picked.liveActivityLeadMinutes == 60)
+        var current = PhonePrefs()
+        current.liveActivityLeadMinutes = 30
+        let saved = try JSONDecoder().decode(PhonePrefs.self, from: JSONEncoder().encode(current))
+        #expect(saved.liveActivityLeadMinutes == 30)
+        #expect(PhonePrefs().liveActivityMomentMinutes == 10)
+        #expect(PhonePrefs().liveActivityInProgress)
+    }
 }
