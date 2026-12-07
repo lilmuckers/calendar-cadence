@@ -29,13 +29,13 @@ jobs:
     timeout-minutes: 5
     steps:
       # The script always comes from main: a `release` event runs at its tag, which may predate it.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           path: src
           sparse-checkout: scripts
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: gh-pages
           path: site

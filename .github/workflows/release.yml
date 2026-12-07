@@ -131,7 +131,7 @@ jobs:
             echo "title<<TITLE_EOF_$$"; jq -r .title <<<"$JSON"; echo "TITLE_EOF_$$"
           } >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: ${{ inputs.pr != '' }}
         with:
           ref: ${{ steps.pr.outputs.base }}
@@ -167,7 +167,7 @@ jobs:
       previous_tag: ${{ steps.next.outputs.previous_tag }}
       bump: ${{ steps.next.outputs.bump }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.source.outputs.ref }}
           fetch-depth: 0
@@ -192,7 +192,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.source.outputs.ref }}
           fetch-depth: 0   # the PR merge needs history
@@ -225,7 +225,7 @@ jobs:
     outputs:
       notarized: ${{ steps.notarize.outputs.notarized || 'false' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.source.outputs.ref }}
           fetch-depth: 0   # the PR merge needs history
@@ -325,7 +325,7 @@ jobs:
           # always fetches the newest notarized build.
           cp "dist/Cadence-$VERSION.dmg" dist/Cadence.dmg
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Cadence-${{ needs.version.outputs.version }}
           path: dist/*
@@ -351,7 +351,7 @@ jobs:
       BUILD_NUMBER: ${{ github.run_number }}${{ github.run_attempt }}
       HAS_IOS_SIGNING: ${{ secrets.IOS_DISTRIBUTION_P12 != '' && secrets.IOS_APP_PROFILE != '' && secrets.IOS_WIDGET_PROFILE != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' && secrets.APPLE_TEAM_ID != '' && vars.IOS_BUNDLE_ID != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.source.outputs.ref }}
           fetch-depth: 0   # the changelog needs the tags
@@ -398,7 +398,7 @@ jobs:
             echo '```text'; cat "$RUNNER_TEMP/ios-notes.txt"; echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Cadence-iOS-${{ needs.version.outputs.version }}-notes
           path: ${{ runner.temp }}/ios-notes.txt
@@ -552,7 +552,7 @@ jobs:
           trap 'rm -f "$ASC_KEY_PATH"' EXIT
           python3 -I scripts/testflight-notes.py "$BUNDLE_ID" "$VERSION" "$BUILD_NUMBER" "$RUNNER_TEMP/ios-notes.txt"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: env.HAS_IOS_SIGNING == 'true' && inputs.dry_run
         with:
           name: Cadence-iOS-${{ needs.version.outputs.version }}
@@ -586,7 +586,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.source.outputs.ref }}
           fetch-depth: 0   # the changelog needs the tags
@@ -603,7 +603,7 @@ jobs:
           SHA="$(scripts/pr-test-merge.sh "$PR" "$BASE" "$HEAD_SHA" "$DATE")"
           [[ "$SHA" == "$WANT" ]] || { echo "::error::The merge came out as $SHA, not $WANT as in the source job"; exit 1; }
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: Cadence-${{ needs.version.outputs.version }}
           path: dist
