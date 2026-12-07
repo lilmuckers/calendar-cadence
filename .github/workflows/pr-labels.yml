@@ -23,7 +23,7 @@ jobs:
       # Only on open, so a label the author removes isn't put back on the next push.
       - name: Suggest build labels
         if: github.event.action == 'opened' || github.event.action == 'reopened'
-        uses: actions/labeler@v5
+        uses: actions/labeler@v7
         continue-on-error: true   # PRs from forks get a read-only token
 
       # Read the labels fresh: the event's list predates the labeler, and labels it adds don't fire new runs.
