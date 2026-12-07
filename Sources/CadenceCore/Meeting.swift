@@ -16,6 +16,12 @@ public struct RGBAColor: Codable, Hashable, Sendable {
 
     public static let gray = RGBAColor(red: 0.55, green: 0.55, blue: 0.58)
 
+    /// "#RRGGBB", ignoring alpha.
+    public var hex: String {
+        func byte(_ v: Double) -> Int { Int((min(max(v, 0), 1) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", byte(red), byte(green), byte(blue))
+    }
+
     /// "#RGB", "#RRGGBB" (with or without "#"), or a common CSS colour name, as used by the
     /// iCalendar COLOR property (RFC 7986).
     public init?(css raw: String) {

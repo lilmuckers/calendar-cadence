@@ -155,6 +155,18 @@ struct MCPEventTests {
         #expect(dto.status == "upcoming")
         #expect(dto.minutes_until_start == 10)
         #expect(dto.start.hasPrefix(String(MeetingDTO.format(base).prefix(10))))
+        #expect(dto.color == nil)
+        #expect(dto.color_hex.count == 7)
+    }
+
+    @Test func meetingDTOColour() {
+        var meeting = m("a", 10, 40)
+        meeting.eventColor = GoogleMapper.eventColor(id: "2")
+        let named = MeetingDTO(meeting, now: base, colorName: "Sage")
+        #expect(named.color == "Sage")
+        #expect(named.color_hex == meeting.eventColor!.hex)
+        #expect(MeetingDTO(meeting, now: base).color == "Custom colour")
+        #expect(RGBAColor(red: 1, green: 0, blue: 0.5).hex == "#FF0080")
     }
 }
 
