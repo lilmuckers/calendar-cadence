@@ -65,7 +65,8 @@ final class CadenceBackend: MCPBackend {
         let inClash = state.clashes.contains { $0.meetings.contains { $0.id == m.id } }
         let dto = MeetingDTO(m, now: Date(), inClash: inClash, mutedByClash: state.suppressedByClash.contains(m.id),
                              hiddenFromPanel: state.isHiddenFromPanel(m), agendaOnly: state.isAgendaOnly(m),
-                             includeNotes: true, enrichmentCount: state.enrichments(for: m).count, hasNotes: state.hasNotes(m))
+                             includeNotes: true, enrichmentCount: state.enrichments(for: m).count, hasNotes: state.hasNotes(m),
+                             colorName: state.colorName(of: m))
         return (try? JSONValue(encoding: dto)) ?? .null
     }
 

@@ -392,7 +392,8 @@ final class AppState {
         let inClash = clashes.contains { $0.meetings.contains { $0.id == m.id } }
         let value = MeetingDTO(m, now: Date(), inClash: inClash, mutedByClash: suppressedByClash.contains(m.id),
                                hiddenFromPanel: isHiddenFromPanel(m), agendaOnly: isAgendaOnly(m),
-                               enrichmentCount: enrichments.enrichments(for: m).count, hasNotes: hasNotes(m))
+                               enrichmentCount: enrichments.enrichments(for: m).count, hasNotes: hasNotes(m),
+                               colorName: colorName(of: m))
         var json = (try? JSONValue(encoding: value)) ?? .null
         let conflicts = prefs.workSchedule.conflicts(for: m, overlapTolerance: prefs.clashOverlapTolerance).map(\.label)
         if !conflicts.isEmpty, case .object(var o) = json {
@@ -657,6 +658,13 @@ final class AppState {
             return EventColorChoice.namedOnly(choices, keeping: currentColor(of: meeting, in: choices)?.id)
         }
         return EventColorChoice.palette
+    }
+
+    /// `meeting`'s own colour by the name set_event_color takes, or nil when it has none or it
+    /// matches no named choice.
+    func colorName(of meeting: Meeting) -> String? {
+        guard meeting.eventColor != nil else { return nil }
+        return currentColor(of: meeting, in: colorChoices(for: meeting, all: true))?.name
     }
 
     /// The choice matching `meeting`'s current colour, if any.

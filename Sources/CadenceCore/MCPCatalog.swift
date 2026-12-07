@@ -172,6 +172,10 @@ public struct MeetingDTO: Codable, Equatable, Sendable {
     public var enrichment_count: Int?
     /// The user wrote notes for it in Cadence; see get_meeting_notes.
     public var has_notes: Bool
+    /// The colour given to this event (as set_event_color names it), or nil when it uses its calendar's colour.
+    public var color: String?
+    /// The colour Cadence draws the event in ("#RRGGBB"): its own colour, else its calendar's.
+    public var color_hex: String
 
     static let iso: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
@@ -183,7 +187,8 @@ public struct MeetingDTO: Codable, Equatable, Sendable {
     public static func format(_ d: Date) -> String { iso.string(from: d) }
 
     public init(_ m: Meeting, now: Date, inClash: Bool = false, mutedByClash: Bool = false,
-                hiddenFromPanel: Bool = false, agendaOnly: Bool = false, includeNotes: Bool = false, enrichmentCount: Int = 0, hasNotes: Bool = false) {
+                hiddenFromPanel: Bool = false, agendaOnly: Bool = false, includeNotes: Bool = false, enrichmentCount: Int = 0, hasNotes: Bool = false,
+                colorName: String? = nil) {
         id = m.id
         title = m.title
         start = Self.format(m.start)
@@ -210,6 +215,8 @@ public struct MeetingDTO: Codable, Equatable, Sendable {
         agenda_only = agendaOnly
         enrichment_count = enrichmentCount > 0 ? enrichmentCount : nil
         has_notes = hasNotes
+        color = m.eventColor.map { _ in colorName ?? "Custom colour" }
+        color_hex = m.displayColor.hex
         if includeNotes, let n = m.notes {
             let text = MeetingLinkDetector.plainText(n)
             notes = text.count > 2000 ? String(text.prefix(2000)) + "…" : (text.isEmpty ? nil : text)
