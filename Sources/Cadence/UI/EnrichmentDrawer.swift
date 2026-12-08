@@ -12,7 +12,7 @@ final class DrawerPanel: NSPanel {
                    styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
         isFloatingPanel = true
         level = .floating
-        collectionBehavior = Self.allSpaces
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         backgroundColor = .clear
         isOpaque = false
         hasShadow = true
@@ -20,8 +20,6 @@ final class DrawerPanel: NSPanel {
         isReleasedWhenClosed = false
         isMovableByWindowBackground = false
     }
-
-    static let allSpaces: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
 
     override var canBecomeKey: Bool { acceptsKey }
     override var canBecomeMain: Bool { false }
@@ -78,24 +76,6 @@ final class EnrichmentDrawerController {
         host.frame = container.bounds
         container.addSubview(host)
         panel.contentView = container
-        // The panel asks to be on every Space, but macOS can still leave it pinned to one: shown
-        // (or made key) on another app's full-screen Space, it can stay stuck to that Space and
-        // vanish from every desktop. If it's missing from the Space we land on, put it back.
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.rejoinActiveSpace() }
-        }
-    }
-
-    private func rejoinActiveSpace() {
-        guard panel.isVisible, !panel.isOnActiveSpace else { return }
-        // Ordering out and back in from here re-homes it; re-ordering in place doesn't free it
-        // from the full-screen Space.
-        panel.orderOut(nil)
-        panel.collectionBehavior = DrawerPanel.allSpaces
-        panel.orderFrontRegardless()
-        if model.expanded { panel.makeKey() }
     }
 
     /// Opens the drawer for a meeting (from the menu bar or countdown panel).
