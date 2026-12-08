@@ -75,6 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         crashes.install()
         crashes.setRestartsAfterCrash(state.prefs.restartAfterCrash)
         Keychain.keepOnThisDevice()
+        SpaceKeeper.start()
         let panel = CountdownPanelController(state: state)
         let router = AlertRouter(state: state)
         self.panel = panel
