@@ -1,37 +1,54 @@
 import AppKit
+import CoreGraphics
 
-/// Keeps Cadence's "every Space" windows (countdown panel, notes drawer, banners, alert cards,
-/// media HUD, takeover) on every Space.
+/// Notices when one of Cadence's "every Space" windows has stopped being on every Space.
 ///
-/// They all ask for `.canJoinAllSpaces`, but macOS can still leave one attached to a single Space:
-/// ordered in (or made key) while another app's full-screen Space is active, it can stay stuck
-/// there and vanish from every desktop. So on each Space change, any of them that's showing but
-/// missing from the Space we landed on is ordered out and back in from here, which re-homes it.
-/// Re-ordering it in place doesn't free it from the full-screen Space.
+/// A window with `.canJoinAllSpaces` can still end up tied by the window server to a fixed list of
+/// Spaces (seen with the notes drawer: one desktop and one full-screen app's Space, nowhere else).
+/// Once that happens nothing public frees it: re-setting the collection behaviour, ordering it out
+/// and back in, changing its level or `.moveToActiveSpace` all leave it on that list, and
+/// `isOnActiveSpace` still says true. A new window is on every Space again, so a watched window
+/// found missing gets rebuilt by its owner.
+///
+/// Missing means: showing (visible, not faded out) but not among the windows on screen on the
+/// Space we've just switched to.
 @MainActor
 enum SpaceKeeper {
-    private static var observer: NSObjectProtocol?
+    private struct Watch {
+        let window: () -> NSWindow?
+        let rebuild: () -> Void
+    }
 
-    static func start() {
+    private static var watches: [Watch] = []
+    private static var observer: NSObjectProtocol?
+    private static var pending: DispatchWorkItem?
+
+    /// Rebuild `window()` with `rebuild` whenever it's found missing from the Space just switched to.
+    static func watch(_ window: @escaping () -> NSWindow?, rebuild: @escaping () -> Void) {
+        watches.append(Watch(window: window, rebuild: rebuild))
         guard observer == nil else { return }
         observer = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { _ in
-            MainActor.assumeIsolated { rejoinActiveSpace() }
+            MainActor.assumeIsolated { scheduleCheck() }
         }
     }
 
-    static func rejoinActiveSpace() {
-        let stuck = NSApp.windows.filter {
-            $0.isVisible && !$0.isOnActiveSpace && $0.collectionBehavior.contains(.canJoinAllSpaces)
-        }
-        for window in stuck {
-            let wasKey = window.isKeyWindow
-            let behavior = window.collectionBehavior
-            window.orderOut(nil)
-            window.collectionBehavior = behavior
-            window.orderFrontRegardless()
-            if wasKey { window.makeKey() }
+    /// The notification comes as the switch starts; check once the new Space has settled.
+    private static func scheduleCheck() {
+        pending?.cancel()
+        let work = DispatchWorkItem { MainActor.assumeIsolated { check() } }
+        pending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+    }
+
+    private static func check() {
+        let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        let onScreen = Set(info.compactMap { $0[kCGWindowNumber as String] as? Int })
+        for watch in watches {
+            guard let window = watch.window(), window.isVisible, window.alphaValue > 0,
+                  !onScreen.contains(window.windowNumber) else { continue }
+            watch.rebuild()
         }
     }
 }
