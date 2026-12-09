@@ -50,7 +50,8 @@ final class DrawerModel {
 @MainActor
 final class EnrichmentDrawerController {
     static let handleSize = NSSize(width: 170, height: 34)
-    private let panel = DrawerPanel()
+    /// Replaced by a fresh one if the window server stops showing it on every Space (SpaceKeeper).
+    private var panel = DrawerPanel()
     private let state: AppState
     private let model = DrawerModel()
     /// Opened by hand (menu, countdown panel) for a meeting that isn't the automatic one.
@@ -76,6 +77,23 @@ final class EnrichmentDrawerController {
         host.frame = container.bounds
         container.addSubview(host)
         panel.contentView = container
+        SpaceKeeper.watch({ [weak self] in self?.panel }, rebuild: { [weak self] in self?.rebuildPanel() })
+    }
+
+    /// Moves the drawer's content into a new panel in the same place and state, and drops the old one.
+    private func rebuildPanel() {
+        let old = panel
+        let fresh = DrawerPanel()
+        let content = old.contentView
+        let wasKey = old.isKeyWindow
+        fresh.acceptsKey = old.acceptsKey
+        old.contentView = NSView()
+        old.orderOut(nil)
+        fresh.contentView = content
+        fresh.setFrame(old.frame, display: true)
+        fresh.orderFrontRegardless()
+        if wasKey { fresh.makeKey() }
+        panel = fresh
     }
 
     /// Opens the drawer for a meeting (from the menu bar or countdown panel).
