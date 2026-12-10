@@ -106,7 +106,9 @@ final class CompanionHub {
     /// Whether phones can reach this Mac over Bluetooth right now, for the settings.
     private(set) var bluetoothStatus: BluetoothStatus = .off
     enum BluetoothStatus: Equatable {
-        case off, notAllowed, bluetoothOff, advertising
+        /// `starting`: on and allowed, but not advertising yet (waiting on Bluetooth, or retrying
+        /// after `failed`). `failed`: macOS refused a step of setting it up; it keeps retrying.
+        case off, notAllowed, bluetoothOff, starting, advertising, failed(String)
     }
     @ObservationIgnored private var started = false
     /// Waiting for the old listener to let go of the port before starting one with the new keys.
@@ -244,13 +246,13 @@ final class CompanionHub {
 
     // MARK: Bluetooth
 
-    /// Advertises over Bluetooth while the hub is listening and the setting is on. Before macOS has
-    /// asked about Bluetooth access, waits for a pairing code to be on show, or a phone to connect
-    /// (one paired before Bluetooth came along), to start and so ask.
+    /// Advertises over Bluetooth while the hub is listening and the setting is on. The hub only
+    /// listens once a phone has paired (or a pairing code is on show), so creating the advertiser here
+    /// is when macOS asks for Bluetooth access, never at a first launch. Advertising doesn't wait for
+    /// macOS to report access as granted: a phone the network can't reach can't connect to prompt it.
     private func updateBluetooth() {
         let authorization = BluetoothAdvertiser.authorization
         let want = started && bluetoothEnabled && authorization != .denied && authorization != .restricted
-            && (authorization == .allowedAlways || pending != nil || !phones.isEmpty)
         if want {
             if bluetooth == nil {
                 let advertiser = BluetoothAdvertiser(macID: macID) { [weak self] in self?.listenerKeys() ?? [] }
@@ -275,8 +277,12 @@ final class CompanionHub {
             .advertising
         } else if bluetooth?.state == .poweredOff {
             .bluetoothOff
+        } else if bluetooth?.state == .unauthorized {
+            .notAllowed
+        } else if let error = bluetooth?.lastError {
+            .failed(error)
         } else {
-            .off
+            .starting
         }
     }
 

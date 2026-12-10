@@ -22,6 +22,15 @@ final class BluetoothAdvertiser: NSObject, CBPeripheralManagerDelegate {
     private var psm: CBL2CAPPSM?
     private var service: CBMutableService?
     private var running = false
+    /// Set up again after a failed step, backing off; reset once advertising starts.
+    private var retryTimer: Timer?
+    private var failures = 0
+    private static let retryAfter: TimeInterval = 5
+    private static let maxRetryAfter: TimeInterval = 60
+
+    /// The last step macOS refused (publishing the channel, adding the service or advertising), for
+    /// the settings; nil once advertising works.
+    private(set) var lastError: String?
 
     init(macID: String, keys: @escaping () -> [(identity: String, key: Data)]) {
         self.macID = macID
@@ -47,6 +56,10 @@ final class BluetoothAdvertiser: NSObject, CBPeripheralManagerDelegate {
 
     func stop() {
         running = false
+        retryTimer?.invalidate()
+        retryTimer = nil
+        failures = 0
+        lastError = nil
         guard let manager else { return }
         manager.stopAdvertising()
         manager.removeAllServices()
@@ -56,6 +69,30 @@ final class BluetoothAdvertiser: NSObject, CBPeripheralManagerDelegate {
     }
 
     // MARK: Publishing
+
+    /// A step failed: note it, take down what was set up and start over after a pause, so a
+    /// Bluetooth hiccup doesn't leave the Mac silently unreachable until relaunch.
+    private func failed(_ step: String, _ error: Error) {
+        let detail = error.localizedDescription
+        lastError = "Couldn't \(step): \(detail)" + (detail.hasSuffix(".") || detail.hasSuffix(".)") ? "" : ".")
+        onStateChanged?()
+        guard running, let manager else { return }
+        if manager.isAdvertising { manager.stopAdvertising() }
+        manager.removeAllServices()
+        if let psm { manager.unpublishL2CAPChannel(psm) }
+        psm = nil
+        service = nil
+        retryTimer?.invalidate()
+        let delay = min(Self.maxRetryAfter, Self.retryAfter * pow(2, Double(min(failures, 4))))
+        failures += 1
+        retryTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.retryTimer = nil
+                self.publish()
+            }
+        }
+    }
 
     /// Step 1: publish the L2CAP channel (its PSM arrives in `didPublishL2CAPChannel`).
     private func publish() {
@@ -90,8 +127,12 @@ final class BluetoothAdvertiser: NSObject, CBPeripheralManagerDelegate {
     nonisolated func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
         MainActor.assumeIsolated {
             if peripheral.state == .poweredOn {
-                publish()
+                if retryTimer == nil { publish() }
             } else {
+                retryTimer?.invalidate()
+                retryTimer = nil
+                failures = 0
+                lastError = nil
                 // Bluetooth off (or not allowed): everything published is gone; start over when it's back.
                 psm = nil
                 service = nil
@@ -102,7 +143,8 @@ final class BluetoothAdvertiser: NSObject, CBPeripheralManagerDelegate {
 
     nonisolated func peripheralManager(_ peripheral: CBPeripheralManager, didPublishL2CAPChannel PSM: CBL2CAPPSM, error: Error?) {
         MainActor.assumeIsolated {
-            guard error == nil, running else { return }
+            guard running else { return }
+            if let error { return failed("open a Bluetooth channel", error) }
             psm = PSM
             addService()
         }
@@ -110,13 +152,18 @@ final class BluetoothAdvertiser: NSObject, CBPeripheralManagerDelegate {
 
     nonisolated func peripheralManager(_ peripheral: CBPeripheralManager, didAdd service: CBService, error: Error?) {
         MainActor.assumeIsolated {
-            guard error == nil else { self.service = nil; return }
+            if let error { return failed("add the Bluetooth service", error) }
             advertise()
         }
     }
 
     nonisolated func peripheralManagerDidStartAdvertising(_ peripheral: CBPeripheralManager, error: Error?) {
-        MainActor.assumeIsolated { onStateChanged?() }
+        MainActor.assumeIsolated {
+            if let error { return failed("advertise over Bluetooth", error) }
+            failures = 0
+            lastError = nil
+            onStateChanged?()
+        }
     }
 
     nonisolated func peripheralManager(_ peripheral: CBPeripheralManager, didReceiveRead request: CBATTRequest) {

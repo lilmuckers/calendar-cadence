@@ -50,7 +50,10 @@ struct PhoneTab: View {
         switch status {
         case .notAllowed: return what + " Cadence isn't allowed to use Bluetooth: turn it on in System Settings → Privacy & Security → Bluetooth."
         case .bluetoothOff: return what + " Bluetooth is off on this Mac."
-        case .advertising, .off: return what
+        case .advertising: return what + " Nearby iPhones can reach this Mac over Bluetooth."
+        case .starting: return what + " Starting Bluetooth…"
+        case .failed(let error): return what + " \(error) Trying again shortly."
+        case .off: return what
         }
     }
 
