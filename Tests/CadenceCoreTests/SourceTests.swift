@@ -216,6 +216,34 @@ struct GoogleMapperTests {
         #expect(m.displayColor == gcal.color)
     }
 
+    /// A series stays needsAction after its occurrences are answered one by one: only an occurrence
+    /// still awaiting a reply keeps the invite open.
+    @Test func seriesInviteFollowsItsOccurrences() throws {
+        func instance(_ id: String, _ day: Int, _ status: String, cancelled: Bool = false) -> String {
+            """
+            {"id":"\(id)","status":"\(cancelled ? "cancelled" : "confirmed")","summary":"Sync","recurringEventId":"s",
+             "start":{"dateTime":"2026-12-\(day)T14:00:00Z"},"end":{"dateTime":"2026-12-\(day)T14:30:00Z"},
+             "attendees":[{"email":"me@x.com","self":true,"responseStatus":"\(status)"}]}
+            """
+        }
+        func decode(_ items: [String]) throws -> [GoogleEvent] {
+            try JSONDecoder().decode(GoogleEventList.self, from: Data("{\"items\":[\(items.joined(separator: ","))]}".utf8)).items ?? []
+        }
+        let gcal = CalendarInfo(id: "me@x.com", title: "Me", sourceTitle: "Google", color: .gray)
+        let now = ISO8601DateFormatter().date(from: "2026-12-10T09:00:00Z")!
+
+        let answered = try decode([instance("a", 10, "accepted"), instance("b", 17, "declined")])
+        #expect(GoogleMapper.nextUnanswered(answered, calendar: gcal, now: now) == nil)
+
+        let later = try decode([instance("a", 10, "accepted"), instance("x", 17, "needsAction", cancelled: true),
+                                instance("c", 24, "needsAction")])
+        let next = try #require(GoogleMapper.nextUnanswered(later, calendar: gcal, now: now))
+        #expect(next.id == "gcal:me@x.com:c")
+
+        let ended = try decode([instance("p", 10, "needsAction")])
+        #expect(GoogleMapper.nextUnanswered(ended, calendar: gcal, now: now.addingTimeInterval(86_400)) == nil)
+    }
+
     @Test func eventColorOverridesCalendar() throws {
         let json = #"""
         {"id":"e2","colorId":"5","summary":"Lunch",
