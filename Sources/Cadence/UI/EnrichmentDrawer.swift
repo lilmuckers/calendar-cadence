@@ -11,7 +11,7 @@ final class DrawerPanel: NSPanel {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 160, height: 34),
                    styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
         isFloatingPanel = true
-        level = .floating
+        level = .statusBar
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         backgroundColor = .clear
         isOpaque = false
