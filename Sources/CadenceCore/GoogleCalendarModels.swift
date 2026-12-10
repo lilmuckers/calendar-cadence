@@ -171,6 +171,22 @@ public enum GoogleMapper {
         }
     }
 
+    /// Whether the calendar's owner still owes `e` a reply: not cancelled, and our own attendee entry says needsAction.
+    public static func awaitsReply(_ e: GoogleEvent) -> Bool {
+        e.status != "cancelled" && e.attendees?.contains { $0.isSelf == true && $0.responseStatus == "needsAction" } == true
+    }
+
+    /// The first occurrence of a series (from its `instances`) that hasn't ended and still awaits a reply.
+    /// A series stays needsAction on Google after each occurrence is answered on its own, so this, not the
+    /// series' own status, says whether the invite is still waiting, and when it next needs an answer.
+    public static func nextUnanswered(_ instances: [GoogleEvent], calendar: CalendarInfo,
+                                      labels: [String: RGBAColor] = [:], now: Date) -> Meeting? {
+        instances.lazy
+            .filter(awaitsReply)
+            .compactMap { meeting($0, calendar: calendar, labels: labels) }
+            .first { $0.end > now }
+    }
+
     /// `labels`: the calendar's colour labels (label id → colour), so events tagged with a label get its colour.
     public static func meeting(_ e: GoogleEvent, calendar: CalendarInfo, labels: [String: RGBAColor] = [:]) -> Meeting? {
         // Working-location and out-of-office entries aren't meetings.

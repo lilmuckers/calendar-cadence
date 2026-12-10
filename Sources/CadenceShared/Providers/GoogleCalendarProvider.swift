@@ -164,37 +164,39 @@ final class GoogleCalendarProvider: CalendarProvider {
             repeat {
                 if let pageToken { query["pageToken"] = pageToken }
                 let page = try await events(eventsPath(primary.entry.id), query: query, calendarID: primary.entry.id, token: token)
-                let pending = (page.items ?? []).filter { e in
-                    e.status != "cancelled" && e.attendees?.contains { $0.isSelf == true && $0.responseStatus == "needsAction" } == true
-                }
+                let pending = (page.items ?? []).filter(GoogleMapper.awaitsReply)
                 invites += map(pending, calendarID: primary.entry.id, info: primary.info)
                 pageToken = page.nextPageToken
                 pages += 1
             } while pageToken != nil && pages < 10
-            return await withNextOccurrence(invites, calendarID: primary.entry.id, info: primary.info, token: token)
+            return await unansweredOccurrences(invites, until: until, calendarID: primary.entry.id, info: primary.info, token: token)
         } catch {
             return []
         }
     }
 
-    /// A series comes back with its first occurrence's time, which is often long past. Swap in the
-    /// next upcoming occurrence so the invite says when it actually happens next (replying still answers the series).
-    private func withNextOccurrence(_ invites: [Meeting], calendarID: String, info: CalendarInfo, token: String) async -> [Meeting] {
+    /// A series comes back as the series itself, still needsAction even when every upcoming occurrence
+    /// has been answered one by one (replying to "this event" leaves the series untouched). Look at its
+    /// occurrences instead: drop the series when none still awaits a reply, else show the first that does,
+    /// so the invite says when it next needs an answer (and a one-occurrence reply lands on that one).
+    private func unansweredOccurrences(_ invites: [Meeting], until: Date?, calendarID: String, info: CalendarInfo, token: String) async -> [Meeting] {
         let now = Date()
+        let iso = ISO8601DateFormatter()
         let colors = labelColors(calendarID)
         var out: [Meeting] = []
         for var m in invites {
-            if m.recurs, m.end <= now, let ref = refs[m.id],
-               let list: GoogleEventList = try? await get(
-                   "\(eventsPath(calendarID))/\(escape(ref.eventID))/instances",
-                   query: ["timeMin": ISO8601DateFormatter().string(from: now), "maxResults": "5"], token: token),
-               let next = (list.items ?? [])
-                   .filter({ $0.status != "cancelled" })
-                   .compactMap({ GoogleMapper.meeting($0, calendar: info, labels: colors) })
-                   .first(where: { $0.end > now }) {
-                m.start = next.start
-                m.end = next.end
+            guard m.recurs, let ref = refs[m.id] else { out.append(m); continue }
+            var query = ["timeMin": iso.string(from: now), "maxResults": "50"]
+            if let until { query["timeMax"] = iso.string(from: until) }
+            guard let list: GoogleEventList = try? await get("\(eventsPath(calendarID))/\(escape(ref.eventID))/instances",
+                                                             query: query, token: token) else {
+                // Couldn't check: keep the series as Google reports it rather than lose a real invite.
+                out.append(m)
+                continue
             }
+            guard let next = GoogleMapper.nextUnanswered(list.items ?? [], calendar: info, labels: colors, now: now) else { continue }
+            m.start = next.start
+            m.end = next.end
             out.append(m)
         }
         return out
