@@ -73,7 +73,7 @@ public enum MCPCatalog {
                 description: "Whether the user is presenting or on a call right now, and what the next alert is.",
                 inputSchema: schema(), isAction: false),
         MCPTool(name: "wait_for_event", title: "Wait for an event",
-                description: "Blocks until Cadence has a calendar event (meeting starting/started/ending/ended, new invite, meeting moved or cancelled, new clash, presenting or call status change, meeting notes saved) or the timeout passes. Returns events that happened since the previous call too.",
+                description: "Blocks until Cadence has a calendar event (meeting starting/started/joined/ending/ended, new invite, meeting moved or cancelled, new clash, presenting or call status change, meeting notes saved) or the timeout passes. Returns events that happened since the previous call too.",
                 inputSchema: schema([
                     "types": ["type": "array", "items": ["type": "string"],
                               "description": "Only these event types (prefix match, e.g. \"meeting.\"). Default: all."],

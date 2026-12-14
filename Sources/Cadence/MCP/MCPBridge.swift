@@ -216,9 +216,11 @@ final class MCPBridge {
                                data: ["presenting": .bool(now.presenting)], uris: ["cadence://status"]))
         }
         if (now.call != nil) != (last.call != nil) {
+            let meetingOnNow = state.current.first { !state.isHiddenFromAssistants($0) }
             broadcast(MCPEvent(type: "status.on_call",
                                message: now.call.map { "On a call (\($0))" } ?? "Call ended",
-                               data: ["on_call": .bool(now.call != nil), "app": now.call.map { .string($0) } ?? .null],
+                               data: ["on_call": .bool(now.call != nil), "app": now.call.map { .string($0) } ?? .null,
+                                      "meeting": meetingOnNow.map(state.dto) ?? .null],
                                uris: ["cadence://status"]))
         }
     }
