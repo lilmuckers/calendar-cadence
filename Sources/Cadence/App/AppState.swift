@@ -1290,6 +1290,8 @@ final class AppState {
         joinedIDs = joinedIDs.filter { id in allMeetings.contains { $0.id == id && $0.end > cutoff } }
         joinedIDs.insert(meeting.id)
         companion.pushSnapshot()
+        emit(MCPEvent(type: "meeting.joined", message: "Joined \(meeting.title)", data: ["meeting": dto(meeting)],
+                      uris: ["cadence://status"]), about: [meeting])
     }
 
     func join(_ meeting: Meeting) {

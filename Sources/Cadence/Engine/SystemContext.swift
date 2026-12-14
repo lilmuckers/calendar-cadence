@@ -76,10 +76,13 @@ enum SystemContext {
         return nil
     }
 
-    /// Background services that open the mic without a call (Siri, dictation, speech recognition).
+    /// Background services that open the mic without a call (Siri, dictation, speech recognition),
+    /// and Cadence Reprise, which records alongside the call app: reporting it would hide the real app
+    /// and keep `on_call` true after the call ends.
     private static let ignoredMicBundlePrefixes = [
         "com.apple.siri", "com.apple.assistant", "com.apple.corespeech", "com.apple.SpeechRecognitionCore",
         "com.apple.dictation", "com.apple.accessibility", "com.apple.audio", "com.apple.coreaudio",
+        "com.patrick-mckinley.reprise",
     ]
 
     /// Browsers capture audio in helper processes (e.g. com.google.Chrome.helper), so map back to the app.
