@@ -22,6 +22,9 @@ final class GoogleCalendarProvider: CalendarProvider {
     private var primary: (entry: GoogleCalendarListEntry, info: CalendarInfo)?
     /// Google calendar id → the colour labels the user set up for it in Google Calendar.
     private var labels: [String: [GoogleEventLabel]] = [:]
+    /// Google calendar ids whose labels have been read (with or without any), so "no labels" can be
+    /// told apart from "couldn't read them".
+    private var labelsRead: Set<String> = []
     /// Set if Google ever refuses `eventLabelVersion` on a read, so we stop sending it.
     private var labelReadsRejected = false
 
@@ -103,17 +106,21 @@ final class GoogleCalendarProvider: CalendarProvider {
     /// Reads each calendar's colour labels. Failures keep what we had: labels are a nicety.
     private func refreshLabels(_ entries: [GoogleCalendarListEntry], token: String) async {
         var fresh: [String: [GoogleEventLabel]] = [:]
+        var read: Set<String> = []
         for entry in entries {
             do {
                 let resource: GoogleCalendarResource = try await get("calendars/\(escape(entry.id))", query: [:], token: token)
                 if !resource.labels.isEmpty { fresh[entry.id] = resource.labels }
+                read.insert(entry.id)
             } catch {
                 // A 403 here usually means the token lacks calendar.calendars.readonly: Reconnect the account.
                 NSLog("Cadence: couldn't read colour labels for Google calendar \(entry.id): \(error)")
                 if let old = labels[entry.id] { fresh[entry.id] = old }
+                if labelsRead.contains(entry.id) { read.insert(entry.id) }
             }
         }
         labels = fresh
+        labelsRead = read
     }
 
     /// An events page; asks for colour labels on calendars that have them.
@@ -207,6 +214,16 @@ final class GoogleCalendarProvider: CalendarProvider {
     }
 
     func canSetColor(_ meeting: Meeting) -> Bool { canRespond(meeting) }
+
+    /// The colours the user named on calendar `calendarID` (Cadence's id, "gcal:<account>:<id>"):
+    /// empty if it has none, nil if it isn't this account's or its labels couldn't be read.
+    func namedColors(calendarID: String) -> [EventColorChoice]? {
+        let prefix = "gcal:\(accountID):"
+        guard calendarID.hasPrefix(prefix) else { return nil }
+        let id = String(calendarID.dropFirst(prefix.count))
+        guard labelsRead.contains(id) else { return nil }
+        return EventColorChoice.palette(labels: labels[id] ?? []).filter(\.isNamedLabel)
+    }
 
     func colorChoices(for meeting: Meeting) -> [EventColorChoice]? {
         guard let ref = refs[meeting.id], let labels = labels[ref.calendarID] else { return nil }

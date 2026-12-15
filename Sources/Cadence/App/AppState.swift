@@ -662,6 +662,12 @@ final class AppState {
 
     /// `meeting`'s own colour by the name set_event_color takes, or nil when it has none or it
     /// matches no named choice.
+    /// The event colours the user named on a Google calendar (its colour labels); nil if it isn't a
+    /// Google calendar or its labels haven't been read.
+    func namedColors(of calendar: CalendarInfo) -> [EventColorChoice]? {
+        googleProviders.lazy.compactMap { $0.namedColors(calendarID: calendar.id) }.first
+    }
+
     func colorName(of meeting: Meeting) -> String? {
         guard meeting.eventColor != nil else { return nil }
         return currentColor(of: meeting, in: colorChoices(for: meeting, all: true))?.name
