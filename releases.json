@@ -1,5 +1,35 @@
 [
  {
+  "tag": "v1.0.9",
+  "name": "Cadence 1.0.9",
+  "url": "https://github.com/lilmuckers/calendar-cadence/releases/tag/v1.0.9",
+  "date": "2026-12-15T08:04:19Z",
+  "pre": false,
+  "body": "## Cadence 1.0.9\n\n_Released 2026-12-15 · patch release_\n\n> [!NOTE]\n> Signed with a Developer ID and notarized by Apple.\n\n## What's Changed\n\n### 🖥️ Mac app\n#### 🐛 Fixes and improvements\n* List each Google calendar's named colours in list_calendars by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/183\n\n**Full Changelog**: https://github.com/lilmuckers/calendar-cadence/compare/v1.0.8...v1.0.9\n\n## 📥 Install\n\n1. Download **Cadence-1.0.9.dmg** below.\n2. Open it and drag **Cadence** into **Applications**.\n3. Launch Cadence from Applications and allow calendar access when asked.\n\nRequires macOS 14 or later on Apple Silicon.\n\n<details>\n<summary>Downloads and checksums</summary>\n\n| File | What it is |\n|---|---|\n| `Cadence-1.0.9.dmg` | Disk image, drag to Applications |\n| `Cadence-1.0.9.zip` | The same app, zipped (for scripted installs) |\n| `SHA256SUMS.txt` | Checksums for both |\n\n```text\n179f85c8c409bed6d0f8a061c2537af58263c654b0c2a173322c0d332b5e9a17  Cadence-1.0.9.dmg\n8ab06bbcafa8a4cf3fe485359b71ce42072fc1cebbdaa20bb046143f50f4ee68  Cadence-1.0.9.zip\n```\n\nCheck a download with `shasum -a 256 -c SHA256SUMS.txt`.\n</details>\n",
+  "assets": [
+   {
+    "name": "Cadence-1.0.9.dmg",
+    "size": 7388311,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v1.0.9/Cadence-1.0.9.dmg"
+   },
+   {
+    "name": "Cadence-1.0.9.zip",
+    "size": 5276138,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v1.0.9/Cadence-1.0.9.zip"
+   },
+   {
+    "name": "Cadence.dmg",
+    "size": 7388311,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v1.0.9/Cadence.dmg"
+   },
+   {
+    "name": "SHA256SUMS.txt",
+    "size": 168,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v1.0.9/SHA256SUMS.txt"
+   }
+  ]
+ },
+ {
   "tag": "v1.0.8",
   "name": "Cadence 1.0.8",
   "url": "https://github.com/lilmuckers/calendar-cadence/releases/tag/v1.0.8",
