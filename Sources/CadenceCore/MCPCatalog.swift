@@ -67,7 +67,7 @@ public enum MCPCatalog {
                     "working_hours": ["type": "string", "description": "e.g. \"09:00-17:30\". Defaults to the user's setting."],
                 ], required: ["duration_minutes"]), isAction: false),
         MCPTool(name: "list_calendars", title: "Calendars",
-                description: "Every calendar Cadence sees, its source (Google, Microsoft, iCloud, ICS…) and whether it's enabled.",
+                description: "Every calendar Cadence sees, its source (Google, Microsoft, iCloud, ICS…), whether it's enabled and, for a Google calendar, the event colours the user has named on it (`colors`: name and color_hex; empty if none, absent if they couldn't be read).",
                 inputSchema: schema(), isAction: false),
         MCPTool(name: "get_status", title: "Status",
                 description: "Whether the user is presenting or on a call right now, and what the next alert is.",

@@ -46,8 +46,12 @@ final class CadenceBackend: MCPBackend {
         case "find_free_time": return try freeTime(a)
         case "list_calendars":
             return ["calendars": .array(state.calendars.filter { !state.isCalendarHiddenFromAssistants($0.id) }.map { c in
-                ["id": .string(c.id), "title": .string(c.title), "source": .string(c.sourceTitle),
-                 "type": .string(c.kind.rawValue), "enabled": .bool(state.isCalendarEnabled(c.id))]
+                var o: [String: JSONValue] = ["id": .string(c.id), "title": .string(c.title), "source": .string(c.sourceTitle),
+                                              "type": .string(c.kind.rawValue), "enabled": .bool(state.isCalendarEnabled(c.id))]
+                if let named = state.namedColors(of: c) {
+                    o["colors"] = .array(named.map { ["name": .string($0.name), "color_hex": .string($0.color.hex)] })
+                }
+                return .object(o)
             })]
         case "get_status": return status()
         case _ where EnrichmentTools.names.contains(name):
