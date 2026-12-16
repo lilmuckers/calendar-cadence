@@ -121,6 +121,8 @@ struct Preferences: Codable, Equatable {
     var dayMoments = true
     /// A notification as working hours end, summing up the day.
     var dayWrapNotification = true
+    /// How far ahead meetings load (and reach a paired iPhone). Today and tomorrow by default.
+    var lookAhead = LookAhead()
     var inviteHorizon: InviteHorizon = .twoDays
     /// Ask about unanswered invites once a day, at the morning summary time.
     var inviteReviewDaily = true
@@ -326,6 +328,7 @@ extension Preferences {
             workSchedule = d.workSchedule
             if let start, let end { workSchedule.days = WorkSchedule.weekdays(start: start, end: end) }
         }
+        lookAhead = (try? c.decodeIfPresent(LookAhead.self, forKey: .lookAhead)) ?? d.lookAhead
         inviteHorizon = (try? c.decodeIfPresent(InviteHorizon.self, forKey: .inviteHorizon)) ?? d.inviteHorizon
         inviteReviewDaily = try c.decodeIfPresent(Bool.self, forKey: .inviteReviewDaily) ?? d.inviteReviewDaily
         prepReviewDaily = (try? c.decodeIfPresent(Bool.self, forKey: .prepReviewDaily)) ?? d.prepReviewDaily

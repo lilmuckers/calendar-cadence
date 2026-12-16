@@ -290,6 +290,7 @@ with that.
 | `joinedIDs` | Meetings joined on this Mac. Older: missing. |
 | `notes` | `NotesBook` (`MeetingNotes.swift`): the user's meeting notes for these meetings (`notes`: meeting id → `MeetingNote`, `overrides`, `overrideEnds`). Sent again after every save. Older: missing. |
 | `earlyEnds` | Meeting id → ISO date: meetings that ended early on this Mac (the call stopped and the user said so, or didn't answer). The phone ends its copy at that time (spread to every Mac's id for the same meeting) and carries on music its own alert paused. Older: missing. |
+| `lookAhead` | `LookAhead` (`LookAhead.swift`): how far ahead the Mac loads (`mode` days / thisWeek / weeks, `days`, `weeks`, `week` mondayToSunday / mondayToFriday). While paired the phone loads its own calendars as far. Older: missing (the phone uses its own setting). |
 
 **`Meeting`** (`Meeting.swift`)
 

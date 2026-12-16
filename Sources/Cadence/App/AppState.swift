@@ -17,6 +17,12 @@ final class AppState {
             if prefs.filters != oldValue.filters || prefs.useEventColors != oldValue.useEventColors
                 || prefs.localEventColors != oldValue.localEventColors
                 || prefs.workSchedule != oldValue.workSchedule { recompute() }
+            if prefs.lookAhead != oldValue.lookAhead {
+                LoadWindow.lookAhead = prefs.lookAhead
+                refresh()
+                Task { await refreshRemote() }
+                companion.pushSnapshot()
+            }
             if prefs.inviteHorizon != oldValue.inviteHorizon || prefs.filters.disabledCalendarIDs != oldValue.filters.disabledCalendarIDs {
                 Task { await refreshInvites() }
             }
@@ -157,6 +163,7 @@ final class AppState {
 
     init() {
         prefs = Preferences.load()
+        LoadWindow.lookAhead = prefs.lookAhead
         browsers.refresh(containers: prefs.profileRules.firefoxContainers)
     }
 
@@ -209,7 +216,7 @@ final class AppState {
         observers.append(NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         })
-        // Travelling or a clock correction: "today", the 2-day window and feed times all move.
+        // Travelling or a clock correction: "today", the loaded window and feed times all move.
         for name in [Notification.Name.NSSystemTimeZoneDidChange, .NSSystemClockDidChange] {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
@@ -303,9 +310,8 @@ final class AppState {
     }
 
     func refresh() {
-        let cal = Calendar.current
-        let from = cal.startOfDay(for: Date())
-        let to = cal.date(byAdding: .day, value: 2, to: from) ?? from.addingTimeInterval(172_800)
+        let window = LoadWindow.range()
+        let from = window.lowerBound, to = window.upperBound
         calendars = providers.flatMap { $0.calendars() }
         suggestCalendarLabels()
         allMeetings = providers
@@ -797,10 +803,10 @@ final class AppState {
         recompute()
     }
 
-    /// Breaks from the work schedule for the days Cadence loads (today and tomorrow), as stand-in meetings.
+    /// Breaks from the work schedule for the days Cadence loads, as stand-in meetings.
     var breakMeetings: [Meeting] {
-        let from = Calendar.current.startOfDay(for: Date())
-        return prefs.workSchedule.breakMeetings(from: from, to: from.addingTimeInterval(2 * 86_400))
+        let window = LoadWindow.range()
+        return prefs.workSchedule.breakMeetings(from: window.lowerBound, to: window.upperBound)
     }
 
     /// Double-bookings, plus meetings booked over a break when the schedule defends breaks that way.
@@ -1379,8 +1385,8 @@ final class AppState {
 
     // MARK: - iPhone companion
 
-    /// What a paired phone mirrors: the same filtered, merged meetings the Mac shows, for the whole of
-    /// today and tomorrow, so the phone keeps a full agenda (and its alerts) after it disconnects.
+    /// What a paired phone mirrors: the same filtered, merged meetings the Mac shows, for the whole
+    /// loaded window, so the phone keeps a full agenda (and its alerts) after it disconnects.
     func companionSnapshot() -> CompanionSnapshot {
         let cutoff = Calendar.current.startOfDay(for: Date())
         let mirrored = meetings.filter { $0.end > cutoff }.map { m -> Meeting in
@@ -1402,7 +1408,8 @@ final class AppState {
                                      takeoverOnlyWithLink: prefs.takeoverOnlyWithLink,
                                      headsUpEnabled: prefs.headsUpEnabled, headsUpMinutes: prefs.headsUpMinutes,
                                      wrapUpEnabled: prefs.wrapUpEnabled, wrapUpMinutes: prefs.wrapUpMinutes,
-                                     wrapUpOnlyBackToBack: prefs.wrapUpOnlyBackToBack))
+                                     wrapUpOnlyBackToBack: prefs.wrapUpOnlyBackToBack),
+                                 lookAhead: prefs.lookAhead)
     }
 
     /// A meeting by id, for actions coming from the phone.

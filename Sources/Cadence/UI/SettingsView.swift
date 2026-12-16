@@ -119,6 +119,7 @@ struct CalendarsTab: View {
                     }
                 }
             }
+            LookAheadEditor(lookAhead: $state.prefs.lookAhead)
             Section {
                 Toggle(isOn: $state.prefs.useEventColors) {
                     Text("Use event colours")

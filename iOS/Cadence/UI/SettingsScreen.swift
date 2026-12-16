@@ -222,6 +222,15 @@ struct CalendarsScreen: View {
                     Text("Agenda only: shown in the agenda, but never alerts, notifies or counts as your next meeting. Handy for long room bookings. Calendars from the Mac follow its settings.")
                 }
             }
+            if let mac = state.lookAheadFromMac {
+                LookAheadEditor(lookAhead: .constant(mac), readOnly: true)
+                Section {
+                    Text("Set on \(state.link.mac?.displayName ?? "your Mac") in Settings → Calendars. Unpair to choose your own here.")
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                LookAheadEditor(lookAhead: $state.prefs.lookAhead)
+            }
             Section {
                 Toggle("Sample meetings", isOn: Binding(get: { state.usingSample }, set: { state.setSample($0) }))
             } footer: {
@@ -283,7 +292,7 @@ struct CalendarsScreen: View {
                 .disabled(state.microsoftAuth.clientID == nil)
         } header: { Text("Accounts on this iPhone") } footer: {
             if state.link.mac != nil {
-                Text("Optional while paired: the phone gets everything from the Mac, and keeps today's and tomorrow's agenda when it can't reach it.")
+                Text("Optional while paired: the phone gets everything from the Mac, and keeps what it sent (\(state.lookAhead.summary)) when it can't reach it.")
             }
         }
     }
