@@ -199,7 +199,12 @@ private struct AgendaScreen: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Can't reach your Mac. Make sure Cadence is open on it and you're on the same Wi-Fi, or scan its pairing code again.")
                         .font(.caption).foregroundStyle(.secondary)
-                    Button("Scan Pairing Code") { showPairing = true }.font(.callout)
+                    if let at = state.link.links.compactMap(\.retryAt).min() { RetryCountdown(at: at) }
+                    HStack(spacing: 16) {
+                        Button("Try Again Now") { state.link.tryAgain() }
+                        Button("Scan Pairing Code") { showPairing = true }
+                    }
+                    .font(.callout).buttonStyle(.borderless)
                 }
             }
         }

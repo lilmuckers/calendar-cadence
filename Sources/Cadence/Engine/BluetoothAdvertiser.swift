@@ -27,6 +27,10 @@ final class BluetoothAdvertiser: NSObject, CBPeripheralManagerDelegate {
     private var failures = 0
     private static let retryAfter: TimeInterval = 5
     private static let maxRetryAfter: TimeInterval = 60
+    /// Checks the advert is still up: macOS can stop advertising around a phone connecting and
+    /// going, and a phone that comes back to reconnect must still find the Mac.
+    private var watchdog: Timer?
+    private static let checkEvery: TimeInterval = 10
 
     /// The last step macOS refused (publishing the channel, adding the service or advertising), for
     /// the settings; nil once advertising works.
@@ -47,6 +51,11 @@ final class BluetoothAdvertiser: NSObject, CBPeripheralManagerDelegate {
     /// hasn't asked yet). Waits for Bluetooth to be on if it isn't.
     func start() {
         running = true
+        if watchdog == nil {
+            watchdog = Timer.scheduledTimer(withTimeInterval: Self.checkEvery, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.keepAdvertising() }
+            }
+        }
         if let manager {
             if manager.state == .poweredOn { publish() }
         } else {
@@ -56,6 +65,8 @@ final class BluetoothAdvertiser: NSObject, CBPeripheralManagerDelegate {
 
     func stop() {
         running = false
+        watchdog?.invalidate()
+        watchdog = nil
         retryTimer?.invalidate()
         retryTimer = nil
         failures = 0
@@ -69,6 +80,13 @@ final class BluetoothAdvertiser: NSObject, CBPeripheralManagerDelegate {
     }
 
     // MARK: Publishing
+
+    /// Puts back whatever of the channel, service and advert has gone. Leaves a set-up that failed
+    /// to its own retry.
+    private func keepAdvertising() {
+        guard running, retryTimer == nil, let manager, manager.state == .poweredOn else { return }
+        if psm == nil { publish() } else if service == nil { addService() } else { advertise() }
+    }
 
     /// A step failed: note it, take down what was set up and start over after a pause, so a
     /// Bluetooth hiccup doesn't leave the Mac silently unreachable until relaunch.
