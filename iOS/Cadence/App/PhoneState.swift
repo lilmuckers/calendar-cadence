@@ -21,6 +21,7 @@ final class PhoneState {
             if prefs.filters != oldValue.filters { recompute() }
             if prefs.sampleCalendarSince != oldValue.sampleCalendarSince { syncSample() }
             if prefs.useBluetooth != oldValue.useBluetooth { link.bluetoothEnabled = prefs.useBluetooth }
+            if prefs.lookAhead != oldValue.lookAhead { syncLookAhead() }
             scheduleBackgroundWork()
         }
     }
@@ -123,6 +124,7 @@ final class PhoneState {
         Self.migrateSnapshot(to: link.macs.first?.id)
         snapshots = Self.loadSnapshots()
         rebuildAgenda()
+        LoadWindow.lookAhead = lookAhead
     }
 
     /// Rebuilds `agenda` and `snapshot` from the saved snapshots and which Macs are connected.
@@ -149,6 +151,16 @@ final class PhoneState {
             s.meetings = MeetingEnd.applying(merged.earlyEnds, to: s.meetings)
             return s
         }
+        syncLookAhead()
+    }
+
+    /// Loads this phone's own calendars as far ahead as `lookAhead` says, refetching when it changed.
+    private func syncLookAhead() {
+        guard LoadWindow.lookAhead != lookAhead else { return }
+        LoadWindow.lookAhead = lookAhead
+        guard started else { return }
+        refresh()
+        Task { await refreshRemote() }
     }
 
     @ObservationIgnored private var wasConnected = false
@@ -277,6 +289,12 @@ final class PhoneState {
 
     /// The paired Mac's schedule, when it sent one.
     var scheduleFromMac: WorkSchedule? { link.mac == nil ? nil : snapshot?.workSchedule }
+
+    /// How far ahead meetings load: the Mac's setting while paired (it sends that much), else this phone's own.
+    var lookAhead: LookAhead { lookAheadFromMac ?? prefs.lookAhead }
+
+    /// The paired Mac's look-ahead, when it sent one (newer Macs do).
+    var lookAheadFromMac: LookAhead? { link.mac == nil ? nil : snapshot?.lookAhead }
 
     /// The paired Mac's alert and notification settings, when it sent them (newer Macs do).
     var alertsFromMac: CompanionAlertSettings? { link.mac == nil ? nil : snapshot?.alertSettings }
@@ -429,9 +447,8 @@ final class PhoneState {
     // MARK: - Data
 
     func refresh() {
-        let cal = Calendar.current
-        let from = cal.startOfDay(for: Date())
-        let to = cal.date(byAdding: .day, value: 2, to: from) ?? from.addingTimeInterval(172_800)
+        let window = LoadWindow.range()
+        let from = window.lowerBound, to = window.upperBound
         calendars = providers.flatMap { $0.calendars() }
         let all = providers.flatMap { $0.meetings(from: from, to: to) }
             .sorted { ($0.start, $0.end, $0.title) < ($1.start, $1.end, $1.title) }

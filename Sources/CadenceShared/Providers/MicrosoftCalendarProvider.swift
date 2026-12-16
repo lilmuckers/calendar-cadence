@@ -70,9 +70,8 @@ final class MicrosoftCalendarProvider: CalendarProvider {
             cachedCalendars = pairs.map(\.1)
             defaultCalendar = pairs.first { $0.0.isDefaultCalendar == true }.map { ($0.0.id, $0.1) }
 
-            let cal = Calendar.current
-            let from = cal.startOfDay(for: Date())
-            let to = cal.date(byAdding: .day, value: 2, to: from)!
+            let window = LoadWindow.range()
+            let from = window.lowerBound, to = window.upperBound
             var meetings: [Meeting] = []
             for (graph, info) in pairs {
                 meetings += try await calendarView(graph.id, info: info, from: from, to: to, fields: Self.fields, token: token, maxPages: 10)

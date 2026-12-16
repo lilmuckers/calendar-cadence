@@ -41,7 +41,7 @@ public enum MCPCatalog {
 
     static let baseTools: [MCPTool] = [
         MCPTool(name: "get_agenda", title: "Get agenda",
-                description: "Meetings across all of the user's calendars (merged, filtered and de-duplicated, as shown in Cadence). Defaults to today. Cadence fetches roughly today and tomorrow; further ahead, use list_invites.",
+                description: "Meetings across all of the user's calendars (merged, filtered and de-duplicated, as shown in Cadence). Defaults to today. Cadence only loads as far ahead as the user chose (today and tomorrow unless they changed it); further ahead, use list_invites.",
                 inputSchema: schema([
                     "date": date, "from": date, "to": date,
                     "include_declined": ["type": "boolean", "description": "Include invitations the user declined. Default false."],

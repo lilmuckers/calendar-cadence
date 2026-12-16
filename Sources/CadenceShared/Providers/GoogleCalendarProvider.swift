@@ -71,9 +71,8 @@ final class GoogleCalendarProvider: CalendarProvider {
 
             await refreshLabels(entries, token: token)
 
-            let cal = Calendar.current
-            let from = cal.startOfDay(for: Date())
-            let to = cal.date(byAdding: .day, value: 2, to: from)!
+            let window = LoadWindow.range()
+            let from = window.lowerBound, to = window.upperBound
             let iso = ISO8601DateFormatter()
             var meetings: [Meeting] = []
             for (entry, info) in zip(entries, cachedCalendars) {
@@ -92,7 +91,7 @@ final class GoogleCalendarProvider: CalendarProvider {
                 } while pageToken != nil
             }
             cachedMeetings = meetings
-            // Keep refs for invites fetched outside the 2-day window too; drop ones for gone calendars.
+            // Keep refs for invites fetched outside the loaded window too; drop ones for gone calendars.
             let calendarIDs = Set(entries.map(\.id))
             refs = refs.filter { calendarIDs.contains($0.value.calendarID) }
             lastError = nil

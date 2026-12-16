@@ -32,6 +32,16 @@ protocol CalendarProvider: AnyObject {
     func colorChoices(for meeting: Meeting) -> [EventColorChoice]?
 }
 
+/// How far ahead every source loads, from the user's look-ahead setting. The app sets it (the
+/// Mac's, or on the phone the paired Mac's or its own); remote providers read it on each fetch.
+@MainActor
+enum LoadWindow {
+    static var lookAhead = LookAhead()
+
+    /// Today's start up to the first day not loaded.
+    static func range(now: Date = Date()) -> Range<Date> { lookAhead.window(from: now) }
+}
+
 /// The one URLSession for every network call (calendar APIs, feeds, sign-in, messages, avatars).
 /// Ephemeral with no URL cache: `URLSession.shared` keeps every response in memory and in
 /// ~/Library/Caches (calendar data on disk, megabytes of it), and none of it is ever reused because

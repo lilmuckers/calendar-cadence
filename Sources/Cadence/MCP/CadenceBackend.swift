@@ -34,7 +34,7 @@ final class CadenceBackend: MCPBackend {
         switch name {
         case "get_agenda": return try agenda(a)
         case "get_next_meeting":
-            guard let next else { return ["meeting": .null, "note": "No upcoming meetings in the next two days."] }
+            guard let next else { return ["meeting": .null, "note": .string("No upcoming meetings in what Cadence loads (\(state.prefs.lookAhead.summary)).")] }
             return ["meeting": detailed(next)]
         case "get_current_meeting":
             return ["meetings": .array(current.map(detailed))]
@@ -95,10 +95,8 @@ final class CadenceBackend: MCPBackend {
         throw MCPToolError("Couldn't read the date \"\(s)\". Use ISO 8601, e.g. 2026-11-18 or 2026-11-18T14:00.")
     }
 
-    /// Cadence fetches today and tomorrow; say so when asked about more.
-    private var loadedUntil: Date {
-        Calendar.current.date(byAdding: .day, value: 2, to: Calendar.current.startOfDay(for: Date()))!
-    }
+    /// Cadence loads only as far ahead as the user's look-ahead setting; say so when asked about more.
+    private var loadedUntil: Date { LoadWindow.range().upperBound }
 
     private func agenda(_ a: [String: JSONValue]) throws -> JSONValue {
         let cal = Calendar.current
@@ -117,7 +115,7 @@ final class CadenceBackend: MCPBackend {
             "meetings": .array(list.map(state.dto)),
         ]
         if to > loadedUntil || from < cal.startOfDay(for: Date()) {
-            out["note"] = "Cadence only loads today and tomorrow, so meetings outside that window are missing."
+            out["note"] = .string("Cadence only loads \(state.prefs.lookAhead.summary) (the user's choice, so further-off plans like holidays stay out of sight), so meetings outside that window are missing.")
         }
         return .object(out)
     }
@@ -161,7 +159,7 @@ final class CadenceBackend: MCPBackend {
             }),
             "working_hours": hours.map { .string("\(hhmm($0.0))-\(hhmm($0.1))") } ?? .array(days),
             "breaks_kept_clear": .array(protected ? schedule.breaks.map { .string("\($0.name) \(hhmm($0.start))-\(hhmm($0.end))") } : []),
-            "note": "Based on the meetings Cadence loads (today and tomorrow), only on the user's working days, skipping their breaks (unless they allow it), free and declined events, and agenda-only calendars. Avoid suggesting times that land on a break or outside working hours.",
+            "note": .string("Based on the meetings Cadence loads (\(state.prefs.lookAhead.summary)), only on the user's working days, skipping their breaks (unless they allow it), free and declined events, and agenda-only calendars. Avoid suggesting times that land on a break or outside working hours."),
         ]
     }
 

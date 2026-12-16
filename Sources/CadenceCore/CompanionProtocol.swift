@@ -133,11 +133,14 @@ public struct CompanionSnapshot: Codable, Equatable, Sendable {
     /// The rest of the Mac's alert and notification settings; while it's set, the phone follows the
     /// Mac's alerts entirely. Nil from older Macs.
     public var alertSettings: CompanionAlertSettings?
+    /// How far ahead the Mac loads; the phone loads its own calendars as far while paired. Nil from older Macs.
+    public var lookAhead: LookAhead?
 
     public init(macName: String, generatedAt: Date, meetings: [Meeting], suppressedIDs: Set<String> = [],
                 agendaOnlyIDs: Set<String>? = nil, takeoverEnabled: Bool = true, takeoverLeadSeconds: Double = 30, takeoverAutoDismissMinutes: Int? = nil,
                 enrichments: EnrichmentBook? = nil, workSchedule: WorkSchedule? = nil, joinedIDs: Set<String>? = nil,
-                notes: NotesBook? = nil, earlyEnds: [String: Date]? = nil, alertSettings: CompanionAlertSettings? = nil) {
+                notes: NotesBook? = nil, earlyEnds: [String: Date]? = nil, alertSettings: CompanionAlertSettings? = nil,
+                lookAhead: LookAhead? = nil) {
         self.macName = macName
         self.generatedAt = generatedAt
         self.meetings = meetings
@@ -152,6 +155,7 @@ public struct CompanionSnapshot: Codable, Equatable, Sendable {
         self.notes = notes
         self.earlyEnds = earlyEnds
         self.alertSettings = alertSettings
+        self.lookAhead = lookAhead
     }
 }
 
