@@ -360,9 +360,13 @@ extension SpotifyRemote: SPTSessionManagerDelegate {
 
     nonisolated func sessionManager(manager: SPTSessionManager, didFailWith error: Error) {
         let message = error.localizedDescription
-        let offline = (error as NSError).domain == NSURLErrorDomain
+        let offline = SpotifyRemote.isNetworkFailure(error)
+        let chain = SpotifyRemote.describeChain(error)
         Task { @MainActor in
-            NSLog("Cadence: Spotify session failed: \(message)")
+            NSLog("Cadence: Spotify session failed: \(chain)")
+            // The SDK can drop its session when a renewal fails. A network failure doesn't mean the
+            // refresh token is bad, so put the saved one back for the next try.
+            if offline, self.sessions?.session == nil { self.sessions?.session = Self.storedSession() }
             self.lastError = offline ? "Couldn't reach Spotify to renew access." : "Spotify said: \(message)"
             // A refresh that Spotify turned down (revoked, or the app's settings changed) needs a tap;
             // being offline just waits for the next try.
@@ -378,8 +382,35 @@ extension SpotifyRemote: SPTSessionManagerDelegate {
 }
 
 extension SpotifyRemote {
+    /// The SDK wraps a failed renewal in its own error (SPTLoginErrorDomain, renewSessionFailed)
+    /// with the real cause underneath, so look down the chain: a URL error anywhere means the
+    /// network (offline, a timeout, a proxy breaking TLS) rather than Spotify turning us down.
+    nonisolated static func isNetworkFailure(_ error: Error) -> Bool {
+        var current: NSError? = error as NSError
+        var depth = 0
+        while let e = current, depth < 8 {
+            if e.domain == NSURLErrorDomain { return true }
+            current = e.userInfo[NSUnderlyingErrorKey] as? NSError
+            depth += 1
+        }
+        return false
+    }
+
+    /// "domain code: description" for each error down the chain, for the log.
+    nonisolated static func describeChain(_ error: Error) -> String {
+        var parts: [String] = []
+        var current: NSError? = error as NSError
+        while let e = current, parts.count < 8 {
+            parts.append("\(e.domain) \(e.code): \(e.localizedDescription)")
+            current = e.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return parts.joined(separator: " <- ")
+    }
+
     fileprivate func gotSession(_ session: SPTSession) {
         renewing = false
+        // Without one the next renewal can't work, and the next hour ends in asking again.
+        if session.refreshToken.isEmpty { NSLog("Cadence: Spotify session came back without a refresh token") }
         save(session)
         needsAuthorization = false
         lastError = nil
