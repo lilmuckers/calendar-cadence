@@ -68,36 +68,43 @@ and addresses in its settings.
 
 ## 2. Discovery
 
-The phone tries, in this order:
-1. **Bonjour:** it browses for `_cadence._tcp` with peer-to-peer allowed, so it also finds the Mac
-   over AWDL when the two aren't on the same Wi-Fi.
+The phone searches in cycles (`LinkSearch`). Each cycle tries, in this order:
+1. **Bonjour (4 s):** it browses for `_cadence._tcp` with peer-to-peer allowed, so it also finds
+   the Mac over AWDL when the two aren't on the same Wi-Fi.
    - The Mac's service name is its computer name.
    - Its TXT record holds `id=<macID>`.
    - The phone connects to the result whose `id` matches. If TXT records don't resolve, it tries
      results without an id, and skips any that reject its key or welcome it with someone else's
      id.
-2. **Direct dial:** if Bonjour hasn't found the Mac after **3 s**, the phone dials the Mac's saved
-   addresses one at a time.
+   - Bonjour keeps browsing through the later steps, and a Mac it finds is dialled whatever step
+     the search is on. A Bonjour dial is given up after **8 s** without a `welcome`.
+2. **Direct dial (5 s per address):** the phone dials the Mac's saved addresses one at a time.
    - The phone keeps an *address book* (`CompanionAddressBook`) per Mac: the addresses from pairing
      codes and from `address` messages, grouped by network. It dials the address that worked most
-     recently first.
-   - It gives up on each dial after **5 s** if no `welcome` arrives.
-3. If nothing has worked after about **20 s + 5 s for each saved address**, the phone suggests
-   scanning a new pairing code.
-4. **Bluetooth, the last resort** (`TransportPlanner`, if the setting is on and Bluetooth is
-   allowed on both devices). The phone falls back when one of these is true:
-   - the whole round in steps 1–3 failed;
-   - there's been no Wi-Fi or wired network for **3 s**;
-   - Local Network access has been off for **3 s**.
+     recently first. A freshly scanned pairing code's addresses count as working.
+   - It gives up on each dial after **5 s** if no `welcome` arrives, and moves on to Bluetooth
+     once every address has had its go.
+3. **Bluetooth, the last resort (20 s)**, if the setting is on and Bluetooth is allowed and on.
+   The phone scans for the Cadence service and connects to each Mac it finds. It reads the Mac tag
+   to see which paired Mac it is, then opens the L2CAP channel.
 
-   Then it scans for the Cadence service and connects to each Mac it finds. It reads the Mac tag
-   to see which paired Mac it is, then opens the L2CAP channel. Meanwhile the network keeps being
-   tried. As soon as a network channel is welcomed, the phone sends `bye("upgraded")` on the
-   Bluetooth channel and drops it. Joining a network, or turning Local Network access back on,
-   gives the network a fresh round before Bluetooth again.
+A step with nothing to try (no saved addresses, Local Network access off, Bluetooth unusable) is
+skipped. After **3 cycles** without the Mac, the search rests for **30 s** and the phone suggests
+scanning a new pairing code (with Try Again Now), then starts over.
 
-Network retries back off as 1, 2, 4, 8, 16, then 30 s. After a Bluetooth channel drops, the phone
-waits 5 s before scanning again.
+Once a channel is welcomed the search stops and the phone stays on that channel. On Bluetooth,
+Bonjour keeps listening: as soon as a network channel is welcomed, the phone sends
+`bye("upgraded")` on the Bluetooth channel and drops it. Losing the link, opening the app, joining
+a different network, or Local Network access being turned back on starts a fresh search from
+step 1.
+
+The Mac keeps advertising its Bluetooth service while it has a paired phone, checking every 10 s
+that macOS hasn't dropped the advert. It keeps a phone's Bluetooth channel until that phone says
+hello on the network, then (after 1 s) sends `bye("upgraded")` on it and closes it, in case the
+phone's own goodbye is lost.
+
+The phone's Bluetooth scan reports duplicates, so a Mac whose first attempt failed is tried again
+in the same scan. A peripheral that failed is left alone for 3 s; another Mac's peripheral for 30 s.
 
 ## 3. Transport and encryption
 

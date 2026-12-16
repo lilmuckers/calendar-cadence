@@ -464,6 +464,7 @@ final class CompanionHub {
             }
             if let snapshot = snapshot?() { entry.channel.send(.snapshot(snapshot)) }
             if let media = macMedia?() { entry.channel.send(.media(media)) }
+            if entry.kind == .network { dropBluetooth(of: hello.deviceID) }
             onPhoneConnected?()
             if keysChanged { restartListener() }
             // A phone paired before Bluetooth came along: now's the moment to ask about Bluetooth.
@@ -606,6 +607,24 @@ final class CompanionHub {
     /// How a phone is connected, from its authenticated channels (`CompanionTransportKind.active`).
     private func transport(of phoneID: String) -> CompanionTransportKind {
         CompanionTransportKind.active(among: channels.values.filter { $0.phoneID == phoneID }.map(\.kind)) ?? .network
+    }
+
+    /// The phone is on the network now: its Bluetooth channel goes. Until then a Bluetooth channel
+    /// is kept for as long as the phone keeps it (the phone says goodbye itself when it moves, and
+    /// this is in case that goodbye is lost). A moment's wait, so the welcome on the network gets
+    /// there first and the phone doesn't take the goodbye for a lost link.
+    private func dropBluetooth(of phoneID: String) {
+        let old = channels.values.filter { $0.phoneID == phoneID && $0.kind == .bluetooth }.map(\.channel)
+        guard !old.isEmpty else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.channels.values.contains(where: { $0.phoneID == phoneID && $0.kind == .network }) else { return }
+                for channel in old {
+                    channel.send(.bye(reason: "upgraded"))
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { channel.close() }
+                }
+            }
+        }
     }
 
     private func refreshTransport(of phoneID: String) {

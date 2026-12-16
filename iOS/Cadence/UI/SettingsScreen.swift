@@ -156,6 +156,18 @@ private struct SettingsIcon<Fill: ShapeStyle>: View {
     }
 }
 
+/// "Trying again in 12 s." while a Mac's search rests.
+struct RetryCountdown: View {
+    let at: Date
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            Text("Trying again in \(max(0, Int(at.timeIntervalSince(context.date).rounded(.up)))) s.")
+                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        }
+    }
+}
+
 extension CompanionClient.Status {
     /// The short status shown next to a Mac's name.
     var label: String {
@@ -628,6 +640,14 @@ private struct MacDetailScreen: View {
                 Section {
                     Text("Can't reach this Mac. Make sure Cadence is open on it and you're on the same Wi-Fi, or scan its pairing code again (Pair another Mac).")
                         .font(.callout).foregroundStyle(.secondary)
+                    if let at = link.retryAt { RetryCountdown(at: at) }
+                    Button("Try Again Now", systemImage: "arrow.clockwise") { link.tryAgain() }
+                }
+            } else if link.step != .idle {
+                Section {
+                    Text(link.step.text).font(.callout)
+                    Text("Try \(link.attempt) of \(LinkSearch.cycles). Order tried: nearby Wi-Fi, then this network, then Bluetooth.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
             Section {

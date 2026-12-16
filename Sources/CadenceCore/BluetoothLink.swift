@@ -6,7 +6,7 @@ public enum CompanionTransportKind: String, Codable, Sendable {
     /// TCP + TLS-PSK over Wi-Fi, Ethernet or peer-to-peer Wi-Fi.
     case network
     /// An L2CAP channel over Bluetooth LE, encrypted with `BluetoothSession`. The last resort, when
-    /// the network can't reach the Mac (`TransportPlanner`).
+    /// the network can't reach the Mac (`LinkSearch`).
     case bluetooth
 
     /// What a phone's connection is shown as in the Mac's iPhone settings. "Network" covers Wi-Fi,

@@ -106,8 +106,10 @@ final class CompanionClient {
     @ObservationIgnored private let deviceID = CompanionIdentity.deviceID("Cadence.companion.deviceID")
     /// Bluetooth LE, shared by every Mac's link: the last resort when the network can't reach a Mac.
     @ObservationIgnored let bluetooth = BluetoothScanner()
-    /// Whether the phone has Wi-Fi or a wired network, for the links' Bluetooth fallback.
+    /// Notices the phone joining a different network, so links that are looking start again.
     @ObservationIgnored private var pathMonitor: NWPathMonitor?
+    /// The Wi-Fi and wired interfaces last seen, to notice joining a different network.
+    @ObservationIgnored private var pathSignature: String?
     /// The user's "Use Bluetooth when Wi-Fi can't connect" setting.
     var bluetoothEnabled = true {
         didSet { if bluetoothEnabled != oldValue { refreshBluetooth() } }
@@ -201,7 +203,8 @@ final class CompanionClient {
         let existing = link(invite.macID)
         existing?.stop()
         var book = existing?.mac.book() ?? CompanionAddressBook()
-        book.learn(hosts: invite.hosts, port: invite.port, now: Date(), worked: false)
+        // The Mac is at these addresses right now (it's showing the code): dial them before older ones.
+        book.learn(hosts: invite.hosts, port: invite.port, now: Date(), worked: true)
         let mac = PairedMac(id: invite.macID, name: invite.macName, nickname: existing?.mac.nickname, addresses: book,
                             keyID: invite.keyID)
         CompanionIdentity.store(key: invite.key, mac.keyAccount)
@@ -301,17 +304,21 @@ final class CompanionClient {
         }
     }
 
-    /// Wi-Fi or wired comes and goes: without either, Bonjour can't work and the links may go to
-    /// Bluetooth sooner.
+    /// Joining a different network (or Wi-Fi coming back) starts a fresh round for each Mac that
+    /// isn't connected: it may well be reachable now.
     private func startPathMonitor() {
         guard pathMonitor == nil else { return }
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
-            let local = path.availableInterfaces.contains { $0.type == .wifi || $0.type == .wiredEthernet }
+            let local = path.availableInterfaces.filter { $0.type == .wifi || $0.type == .wiredEthernet }.map(\.name).sorted()
+            let signature = path.status == .satisfied ? local.joined(separator: ",") : ""
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    guard let self, self.running else { return }
-                    for link in self.links { link.pathChanged(hasLocalNetwork: local) }
+                    guard let self else { return }
+                    let old = self.pathSignature
+                    self.pathSignature = signature
+                    guard self.running, let old, old != signature, !signature.isEmpty else { return }
+                    for link in self.links { link.networkChanged() }
                 }
             }
         }
@@ -325,6 +332,12 @@ final class CompanionClient {
         for link in links { link.stop() }
         pathMonitor?.cancel()
         pathMonitor = nil
+        pathSignature = nil
+    }
+
+    /// "Try Again Now": every Mac that isn't connected gets a fresh round of the search.
+    func tryAgain() {
+        for link in links where !link.isConnected { link.tryAgain() }
     }
 
     func send(_ message: CompanionMessage, to macID: String) { link(macID)?.send(message) }
@@ -335,8 +348,17 @@ final class CompanionClient {
     }
 }
 
-/// The phone end of one Mac's link: browses Bonjour for that Mac (matched by the id in the TXT
-/// record), connects with its link key, says hello, and keeps it told whether the phone's displaying.
+/// The phone end of one Mac's link: looks for that Mac, connects with its link key, says hello, and
+/// keeps it told whether the phone's displaying.
+///
+/// Finding the Mac follows `LinkSearch`, in cycles of:
+/// 1. Bonjour with peer-to-peer allowed, so the two find each other directly, as AirDrop does,
+///    even off the same Wi-Fi;
+/// 2. the Mac's saved addresses on the network, one at a time;
+/// 3. Bluetooth.
+/// After three cycles without the Mac it rests for 30 s (or until "Try Again Now"), then starts
+/// over. Once a channel is up it stays on it; Bonjour keeps listening while on Bluetooth, and a Mac
+/// it finds takes over from Bluetooth. Opening the app, or a lost link, starts the search again.
 @MainActor
 @Observable
 final class MacLink: Identifiable {
@@ -348,7 +370,7 @@ final class MacLink: Identifiable {
     private(set) var mac: PairedMac
     /// The network side's own state (Bonjour and direct dials).
     private var networkStatus: Status = .off { didSet { connectionChanged() } }
-    /// A Bluetooth channel has been welcomed by the Mac (the last resort, `TransportPlanner`).
+    /// A Bluetooth channel has been welcomed by the Mac (the last resort, `LinkSearch`).
     private var bluetoothConnected = false { didSet { connectionChanged() } }
     /// Connected if either transport is; otherwise what the network side is doing.
     var status: Status { bluetoothConnected && networkStatus != .connected ? .connected : networkStatus }
@@ -370,9 +392,29 @@ final class MacLink: Identifiable {
     private(set) var features: Set<String> = []
     func supports(_ feature: CompanionFeature) -> Bool { features.contains(feature.rawValue) }
 
-    /// True once we've kept failing to reach the Mac for a while: the UI suggests scanning the
-    /// pairing code again (the Mac may have moved networks, or Bonjour is blocked and its address changed).
-    private(set) var needsRescan = false
+    /// What's being tried right now, for the settings.
+    enum Step: Equatable {
+        case idle, nearby, addresses, bluetooth, resting
+
+        var text: String {
+            switch self {
+            case .idle: ""
+            case .nearby: "Looking for the Mac nearby (Wi-Fi, like AirDrop)…"
+            case .addresses: "Trying the Mac's address on this network…"
+            case .bluetooth: "No luck over Wi-Fi. Trying Bluetooth…"
+            case .resting: "Can't find the Mac. Is Cadence open on it? If it has moved networks, scan its pairing code again."
+            }
+        }
+    }
+    private(set) var step: Step = .idle
+    /// Which cycle of the search this is (1...`LinkSearch.cycles`), while searching.
+    private(set) var attempt = 0
+    /// When the search tries again by itself, while resting.
+    private(set) var retryAt: Date?
+
+    /// A few cycles of every way failed to reach the Mac: the UI suggests scanning the pairing code
+    /// again (the Mac may have moved networks, or Bonjour is blocked and its address changed).
+    var needsRescan: Bool { step == .resting }
 
     var displaying = false {
         didSet { if displaying != oldValue { activeChannel?.send(.displayState(displaying: displaying)) } }
@@ -385,41 +427,41 @@ final class MacLink: Identifiable {
     /// Where this link's analytics go (`CompanionClient.traffic`).
     @ObservationIgnored weak var traffic: LinkTrafficStore?
 
+    @ObservationIgnored private var search = LinkSearch()
+    @ObservationIgnored private var searchTimer: Timer?
+    /// The phase `apply()` last acted on, to notice a new one starting.
+    @ObservationIgnored private var appliedPhase: LinkSearch.Phase = .idle
+    @ObservationIgnored private var appliedCycle = 0
+    @ObservationIgnored private var localNetworkDenied = false
+
     @ObservationIgnored private var browser: NWBrowser?
     @ObservationIgnored private var channel: CompanionChannel?
+    /// What Bonjour last found for our Mac, and whether it's still to be dialled.
     @ObservationIgnored private var endpoint: NWEndpoint?
-    @ObservationIgnored private var retry: Timer?
-    @ObservationIgnored private var direct: Timer?
+    @ObservationIgnored private var endpointPending = false
+    @ObservationIgnored private var browseResults: Set<NWBrowser.Result> = []
+    /// Macs that turned out not to be ours (until the next pairing code).
+    @ObservationIgnored private var rejected: Set<NWEndpoint> = []
     @ObservationIgnored private var directIndex = 0
-    @ObservationIgnored private var stuck: Timer?
-    private static let stuckAfter: TimeInterval = 20
-    /// A direct dial that hasn't been welcomed by then is given up, so the next address gets a go
-    /// (an address from another network usually just hangs rather than failing).
+    /// Dials that get no welcome in time are given up on, so the search can move on (an address
+    /// from another network usually just hangs rather than failing).
     @ObservationIgnored private var dialTimeout: Timer?
-    private static let dialTimeoutAfter: TimeInterval = 5
+    private static let directDialTimeout: TimeInterval = 5
+    private static let bonjourDialTimeout: TimeInterval = 8
     /// The address being dialled directly, if this connection is a direct dial.
     @ObservationIgnored private var dialling: (host: String, port: UInt16)?
+    /// Why the Mac said goodbye on the network channel, shown once it closes.
+    @ObservationIgnored private var byeReason: String?
     @ObservationIgnored private var running = false
-    @ObservationIgnored private var failures = 0
 
-    /// When to fall back to Bluetooth, and when to drop it for the network.
-    @ObservationIgnored private var planner = TransportPlanner(bluetoothAllowed: false)
     /// Shared by every Mac's link (`CompanionClient`).
     @ObservationIgnored weak var scanner: BluetoothScanner?
     @ObservationIgnored private var bluetoothChannel: CompanionChannel?
-    /// For the planner's grace periods, and the pause after a Bluetooth channel drops.
-    @ObservationIgnored private var plannerTimer: Timer?
-    @ObservationIgnored private var bluetoothRetryAt: Date?
-    private static let bluetoothRetryAfter: TimeInterval = 5
 
-    /// The user's setting and the Bluetooth permission, from `CompanionClient`.
-    var bluetoothAllowed: Bool {
-        get { planner.bluetoothAllowed }
-        set {
-            guard newValue != planner.bluetoothAllowed else { return }
-            planner.bluetoothAllowed = newValue
-            updateBluetooth()
-        }
+    /// The user's setting and the Bluetooth permission, from `CompanionClient`. Off: a Bluetooth
+    /// link goes, and the search goes on without it. On: Bluetooth joins the search.
+    @ObservationIgnored var bluetoothAllowed = false {
+        didSet { if bluetoothAllowed != oldValue { bluetoothSettingChanged() } }
     }
 
     /// The channel messages go over: the network once it's welcomed, else Bluetooth if that is,
@@ -440,9 +482,8 @@ final class MacLink: Identifiable {
     /// A fresh pairing code (or a rename): new details, and another go at every address.
     func replace(_ updated: PairedMac) {
         mac = updated
-        directIndex = 0
-        failures = 0
-        needsRescan = false
+        // Perhaps a new key: endpoints the old one was turned away from get another go.
+        rejected = []
     }
 
     private func update(_ body: (inout PairedMac) -> Void) {
@@ -453,108 +494,65 @@ final class MacLink: Identifiable {
         onSaved?()
     }
 
+    private func publish() {
+        let newStep: Step = switch search.phase {
+        case .nearby: .nearby
+        case .addresses: .addresses
+        case .bluetooth: .bluetooth
+        case .resting: .resting
+        case .idle, .connected: .idle
+        }
+        let newAttempt = search.isSearching ? search.cycle : 0
+        let newRetry = search.phase == .resting ? search.until : nil
+        if newStep != step { step = newStep }
+        if newAttempt != attempt { attempt = newAttempt }
+        if newRetry != retryAt { retryAt = newRetry }
+    }
+
     // MARK: Lifecycle
 
+    /// Opens the link and starts the search from the top. Already open: a search that's resting
+    /// starts again.
     func start() {
-        guard let key else { networkStatus = .unpaired; return }
+        guard key != nil else { networkStatus = .unpaired; return }
+        guard !running else {
+            if !isConnected, search.phase == .resting { tryAgain() }
+            return
+        }
         running = true
-        // A fresh start gives the network a fresh round before Bluetooth (retries call start() too).
-        if !planner.running {
-            planner.start()
-            bluetoothRetryAt = nil
-            updateBluetooth()
-        }
-        guard browser == nil else { return }
-        let browser = NWBrowser(for: .bonjour(type: CompanionService.type, domain: nil),
-                                using: CompanionNetwork.parameters(key: key, keyID: mac.keyID))
-        browser.browseResultsChangedHandler = { [weak self] results, _ in
-            MainActor.assumeIsolated { self?.found(results) }
-        }
-        browser.stateUpdateHandler = { [weak self] state in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                if case .failed(let error) = state { self.networkStatus = .failed(error.localizedDescription); self.restartBrowser() }
-                // Access turned on (or the first-run prompt answered): back to looking.
-                if case .ready = state {
-                    if self.networkStatus == .noLocalNetwork { self.networkStatus = .searching }
-                    self.planner.localNetworkAccess(denied: false, now: Date())
-                    self.updateBluetooth()
-                }
-                if case .waiting(let error) = state {
-                    let denied = Self.isLocalNetworkDenied(error)
-                    if self.channel == nil {
-                        self.networkStatus = denied ? .noLocalNetwork : .failed(error.localizedDescription)
-                    }
-                    if denied {
-                        self.planner.localNetworkAccess(denied: true, now: Date())
-                        self.updateBluetooth()
-                    }
-                }
-            }
-        }
-        browser.start(queue: .main)
-        self.browser = browser
-        if channel == nil { networkStatus = .searching }
-        scheduleDirect()
-        armStuckTimer()
+        startBrowser()
+        if channel == nil { networkStatus = localNetworkDenied ? .noLocalNetwork : .searching }
+        refreshSearch()
+        search.start(now: Date())
+        apply()
     }
 
-    /// Bonjour browsing reports a denied Local Network permission as DNS-SD's PolicyDenied.
-    private static func isLocalNetworkDenied(_ error: NWError) -> Bool {
-        if case .dns(let code) = error { return code == -65570 } // kDNSServiceErr_PolicyDenied
-        return false
+    /// "Try Again Now": a fresh round of every way of reaching the Mac, now.
+    func tryAgain() {
+        guard running else { return start() }
+        guard !isConnected else { return }
+        refreshSearch()
+        search.start(now: Date())
+        apply()
     }
 
-    private func armStuckTimer() {
-        guard stuck == nil, status != .connected else { return }
-        // Give every saved address a go before suggesting a rescan.
-        let wait = Self.stuckAfter + Self.dialTimeoutAfter * Double(mac.directAddresses.count)
-        stuck = Timer.scheduledTimer(withTimeInterval: wait, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.stuck = nil
-                guard self.running, self.networkStatus != .connected else { return }
-                // A whole round of Bonjour and every saved address without the Mac: Bluetooth may go next.
-                self.planner.networkRoundFailedToConnect()
-                self.updateBluetooth()
-                if self.status != .connected { self.needsRescan = true }
-            }
-        }
-    }
-
-    /// If Bonjour hasn't turned up the Mac shortly, dial the address from the pairing code instead.
-    /// Some networks and Mac security tools drop multicast DNS while plain TCP still gets through.
-    private func scheduleDirect(after delay: TimeInterval = 3) {
-        direct?.invalidate()
-        direct = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.running, self.channel == nil, self.endpoint == nil else { return }
-                let addresses = self.mac.directAddresses
-                guard !addresses.isEmpty else { return }
-                let address = addresses[self.directIndex % addresses.count]
-                self.directIndex += 1
-                guard let port = NWEndpoint.Port(rawValue: address.port) else { return }
-                self.connect(.hostPort(host: NWEndpoint.Host(address.host), port: port), direct: address)
-            }
-        }
-    }
-
-    /// Whether a failed direct dial should move straight on to the next address rather than backing
-    /// off: true until every address has had a go this round.
-    private var moreAddressesThisRound: Bool {
-        let count = mac.directAddresses.count
-        return count > 1 && directIndex % count != 0
+    /// The phone joined a different network (or Wi-Fi came back): the Mac may well be reachable now.
+    func networkChanged() {
+        guard running, !isConnected else { return }
+        tryAgain()
     }
 
     /// Say goodbye and drop the link, so the Mac stops being quiet straight away rather than after a timeout.
     func stop() {
         running = false
-        retry?.invalidate()
-        direct?.invalidate()
+        searchTimer?.invalidate()
+        searchTimer = nil
         dialTimeout?.invalidate()
         dialling = nil
-        stuck?.invalidate()
-        stuck = nil
+        byeReason = nil
+        search.stop()
+        appliedPhase = .idle
+        appliedCycle = 0
         if let channel {
             channel.send(.displayState(displaying: false))
             channel.send(.bye(reason: "background"))
@@ -573,39 +571,157 @@ final class MacLink: Identifiable {
         }
         bluetoothChannel = nil
         bluetoothConnected = false
-        planner.stop()
-        plannerTimer?.invalidate()
-        plannerTimer = nil
         scanner?.unwant(macID)
         browser?.cancel()
         browser = nil
         endpoint = nil
+        endpointPending = false
+        browseResults = []
         networkStatus = key == nil ? .unpaired : .off
+        publish()
     }
 
-    private func restartBrowser() {
-        browser?.cancel()
-        browser = nil
-        scheduleRetry()
+    // MARK: The search
+
+    /// Tells the search what there is to try right now.
+    private func refreshSearch() {
+        search.addressCount = mac.directAddresses.count
+        search.networkUsable = !localNetworkDenied
+        search.bluetoothUsable = bluetoothAllowed && scanner?.isUsable == true
     }
 
-    private func scheduleRetry() {
-        retry?.invalidate()
-        let delay = min(30, pow(2, Double(min(failures, 5))))
-        retry = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.running else { return }
-                self.start()
-                if let endpoint = self.endpoint, self.channel == nil { self.connect(endpoint) }
-                // start() is a no-op while the browser runs, so re-arm the direct dial here too.
-                if self.endpoint == nil { self.scheduleDirect() }
+    /// Does what the search's phase calls for, and sets the timer for its end. Called after every change.
+    private func apply() {
+        defer { publish() }
+        guard running else { return }
+        let phase = search.phase
+        let fresh = phase != appliedPhase || search.cycle != appliedCycle
+        appliedPhase = phase
+        appliedCycle = search.cycle
+
+        if fresh {
+            searchTimer?.invalidate()
+            searchTimer = nil
+            if let until = search.until {
+                searchTimer = Timer.scheduledTimer(withTimeInterval: max(0.05, until.timeIntervalSinceNow), repeats: false) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.phaseTimeUp() }
+                }
+            }
+            switch phase {
+            case .nearby:
+                // Bonjour doesn't report a Mac it already reported: each cycle dials it again.
+                pickEndpoint()
+            case .addresses:
+                directIndex = 0
+            default:
+                break
             }
         }
+
+        // The network: Bonjour's find whenever there is one (on Bluetooth too, to move off it), the
+        // saved addresses in their phase.
+        if channel == nil, phase != .idle, phase != .connected(.network) {
+            if endpointPending, let endpoint {
+                endpointPending = false
+                connect(endpoint)
+            } else if phase == .addresses {
+                dialNextAddress()
+            }
+        }
+
+        // Bluetooth: scanning only in its phase; a channel kept only until the network is up.
+        if phase == .bluetooth, bluetoothChannel == nil, let scanner {
+            scanner.want(macID) { [weak self] channel in self?.bluetoothOpened(channel) }
+        } else {
+            scanner?.unwant(macID)
+        }
+        if phase == .connected(.network), let old = bluetoothChannel {
+            bluetoothChannel = nil
+            bluetoothConnected = false
+            closeBluetooth(old, saying: "upgraded")
+        }
+    }
+
+    private func phaseTimeUp() {
+        searchTimer = nil
+        guard running else { return }
+        // Something that has got as far as talking to the Mac gets to finish (its channel has its
+        // own handshake timeout).
+        if (search.phase == .bluetooth && bluetoothChannel != nil) || (search.phase == .addresses && dialling != nil) {
+            searchTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.phaseTimeUp() }
+            }
+            return
+        }
+        advanceSearch()
+    }
+
+    private func advanceSearch() {
+        refreshSearch()
+        search.advance(now: Date())
+        apply()
+    }
+
+    // MARK: The network
+
+    private func startBrowser() {
+        guard browser == nil, let key else { return }
+        let browser = NWBrowser(for: .bonjour(type: CompanionService.type, domain: nil),
+                                using: CompanionNetwork.parameters(key: key, keyID: mac.keyID))
+        browser.browseResultsChangedHandler = { [weak self] results, _ in
+            MainActor.assumeIsolated { self?.found(results) }
+        }
+        browser.stateUpdateHandler = { [weak self, weak browser] state in
+            MainActor.assumeIsolated {
+                guard let self, let browser, self.browser === browser else { return }
+                switch state {
+                case .failed:
+                    // Start it again shortly; the search carries on with the other ways meanwhile.
+                    browser.cancel()
+                    self.browser = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                        guard let self, self.running else { return }
+                        self.startBrowser()
+                    }
+                case .ready:
+                    // Access turned on (or the first-run prompt answered): back to looking.
+                    self.localNetworkAccess(denied: false)
+                case .waiting(let error):
+                    if Self.isLocalNetworkDenied(error) { self.localNetworkAccess(denied: true) }
+                default:
+                    break
+                }
+            }
+        }
+        browser.start(queue: .main)
+        self.browser = browser
+    }
+
+    private func localNetworkAccess(denied: Bool) {
+        guard denied != localNetworkDenied else { return }
+        localNetworkDenied = denied
+        if channel == nil, networkStatus != .connected { networkStatus = denied ? .noLocalNetwork : .searching }
+        // Allowed again: a fresh round, the network first.
+        if !denied, running, !isConnected { tryAgain() }
+    }
+
+    /// Bonjour browsing reports a denied Local Network permission as DNS-SD's PolicyDenied.
+    private static func isLocalNetworkDenied(_ error: NWError) -> Bool {
+        if case .dns(let code) = error { return code == -65570 } // kDNSServiceErr_PolicyDenied
+        return false
     }
 
     /// Every advertised Cadence Mac. TXT records don't always resolve (e.g. over loopback), so we
     /// don't rely on them: we try each Mac, and only ours accepts our key and answers with our Mac's id.
     private func found(_ results: Set<NWBrowser.Result>) {
+        browseResults = results
+        pickEndpoint()
+        apply()
+    }
+
+    /// Our Mac among what Bonjour found (dialled next), or else the first not yet turned away.
+    private func pickEndpoint() {
+        let results = browseResults
         let ours = results.first { result in
             if case .bonjour(let txt) = result.metadata { return txt[CompanionService.macIDKey] == mac.id }
             return false
@@ -618,27 +734,43 @@ final class MacLink: Identifiable {
         }
         let candidates = ours.map { [$0.endpoint] } ?? unnamed.map(\.endpoint).filter { !rejected.contains($0) }
         endpoint = candidates.first
-        if let endpoint, channel == nil { connect(endpoint) }
-        if candidates.isEmpty, channel == nil { networkStatus = .searching }
+        endpointPending = endpoint != nil
     }
 
-    /// Macs that turned out not to be ours this session.
-    @ObservationIgnored private var rejected: Set<NWEndpoint> = []
+    /// Dials the next saved address this cycle; once they've all been tried, the search moves on.
+    /// Some networks and Mac security tools drop multicast DNS while plain TCP still gets through.
+    private func dialNextAddress() {
+        guard search.phase == .addresses, channel == nil else { return }
+        let addresses = mac.directAddresses
+        guard directIndex < addresses.count else {
+            // All tried: Bluetooth's turn, without waiting out the phase.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.search.phase == .addresses, self.channel == nil else { return }
+                self.advanceSearch()
+            }
+            return
+        }
+        let address = addresses[directIndex]
+        directIndex += 1
+        guard let port = NWEndpoint.Port(rawValue: address.port) else { return dialNextAddress() }
+        connect(.hostPort(host: NWEndpoint.Host(address.host), port: port), direct: address)
+    }
 
     private func connect(_ endpoint: NWEndpoint, direct: (host: String, port: UInt16)? = nil) {
         guard let key, running else { return }
-        networkStatus = .connecting
+        if networkStatus != .connected { networkStatus = .connecting }
         let connection = NWConnection(to: endpoint, using: CompanionNetwork.parameters(key: key, keyID: mac.keyID))
         let channel = CompanionChannel(transport: NetworkTransport(connection: connection))
         self.channel = channel
-        dialTimeout?.invalidate()
         dialling = direct
-        if direct != nil {
-            dialTimeout = Timer.scheduledTimer(withTimeInterval: Self.dialTimeoutAfter, repeats: false) { [weak self, weak channel] _ in
-                MainActor.assumeIsolated {
-                    guard let self, let channel, self.channel === channel, self.networkStatus != .connected else { return }
-                    channel.close(URLError(.timedOut))
-                }
+        byeReason = nil
+        // Given up on if the Mac hasn't welcomed it in time, so the search isn't held up by one dial.
+        dialTimeout?.invalidate()
+        dialTimeout = Timer.scheduledTimer(withTimeInterval: direct == nil ? Self.bonjourDialTimeout : Self.directDialTimeout,
+                                           repeats: false) { [weak self, weak channel] _ in
+            MainActor.assumeIsolated {
+                guard let self, let channel, self.channel === channel, self.networkStatus != .connected else { return }
+                channel.close(URLError(.timedOut))
             }
         }
         channel.onReady = { [weak self, weak channel] in
@@ -653,30 +785,30 @@ final class MacLink: Identifiable {
         channel.onClose = { [weak self, weak channel] error in
             guard let self, self.channel === channel else { return }
             self.channel = nil
-            self.planner.disconnected(.network)
             self.dialTimeout?.invalidate()
-            let wasDirect = self.dialling != nil
             self.dialling = nil
-            // With several Macs paired, an unnamed Bonjour result that refuses our key is another Mac.
-            if let error = error as? NWError, case .tls = error, direct == nil, self.networkStatus != .connected {
+            let said = self.byeReason
+            self.byeReason = nil
+            let wasConnected = self.networkStatus == .connected
+            let keyRefused: Bool = if let error = error as? NWError, case .tls = error { true } else { false }
+            if keyRefused, direct == nil, !wasConnected {
+                // With several Macs paired, an unnamed Bonjour result that refuses our key is another Mac.
                 self.rejected.insert(endpoint)
+                self.pickEndpoint()
             }
-            if self.running, wasDirect, self.endpoint == nil, self.moreAddressesThisRound {
-                // Another network's address didn't answer: try the next one straight away.
-                self.networkStatus = .connecting
-                self.scheduleDirect(after: 0.2)
-                return
+            guard self.running else { self.networkStatus = .off; return }
+            if wasConnected {
+                self.search.disconnected(.network, remaining: self.bluetoothConnected ? .bluetooth : nil, now: Date())
             }
-            self.failures += 1
-            if self.running {
-                self.networkStatus = error.map { .failed(Self.describe($0)) } ?? .searching
-                self.scheduleRetry()
-                // A link that was up gets a new round of the network before Bluetooth.
-                self.armStuckTimer()
-                self.updateBluetooth()
+            // Only a refused key or the Mac's own goodbye is worth saying: the rest is the search carrying on.
+            self.networkStatus = if keyRefused, let error {
+                .failed(Self.describe(error))
+            } else if let said {
+                .failed(said)
             } else {
-                self.networkStatus = .off
+                self.localNetworkDenied ? .noLocalNetwork : .searching
             }
+            self.apply()
         }
         channel.start()
     }
@@ -695,15 +827,13 @@ final class MacLink: Identifiable {
             }
             guard welcomeID == mac.id else {
                 if let endpoint { rejected.insert(endpoint) }
+                pickEndpoint()
                 channel?.close()
                 return
             }
-            failures = 0
-            needsRescan = false
             dialTimeout?.invalidate()
-            stuck?.invalidate()
-            stuck = nil
             let dialled = dialling
+            dialling = nil
             update { mac in
                 if let dialled {
                     var book = mac.book()
@@ -712,11 +842,9 @@ final class MacLink: Identifiable {
                 }
                 mac.name = macName
             }
-            // Next time, start from the address that worked.
-            if dialled != nil { directIndex = 0 }
             networkStatus = .connected
-            planner.connected(.network)
-            updateBluetooth()
+            search.connected(.network)
+            apply()
         case .features(let list):
             features = Set(list)
         case .rekey(let keyID, let key):
@@ -736,8 +864,8 @@ final class MacLink: Identifiable {
             }
         case .bye(let reason):
             if kind == .bluetooth { bluetoothChannel?.close(); break }
+            if reason != "stopped" { byeReason = reason }
             channel?.close()
-            if reason != "stopped" { networkStatus = .failed(reason) }
         default:
             break
         }
@@ -753,47 +881,34 @@ final class MacLink: Identifiable {
 
     // MARK: Bluetooth (last resort)
 
-    /// The phone's network path changed: Wi-Fi or wired (so Bonjour can work), or neither.
-    func pathChanged(hasLocalNetwork: Bool) {
-        planner.pathChanged(hasLocalNetwork: hasLocalNetwork, now: Date())
-        updateBluetooth()
+    /// Bluetooth turned on or off, or its permission was answered.
+    func bluetoothStateChanged() {
+        guard running else { return }
+        refreshSearch()
+        // Its phase can't use it any more: on to the next.
+        if search.phase == .bluetooth, !search.bluetoothUsable, bluetoothChannel == nil { return advanceSearch() }
+        apply()
     }
 
-    /// Bluetooth became usable or not (switched on/off, permission answered): look again.
-    func bluetoothStateChanged() { updateBluetooth() }
-
-    /// Follows the planner: asks the scanner for a channel when Bluetooth is the way to go, and
-    /// drops a Bluetooth channel once the network is up (or Bluetooth isn't allowed any more).
-    private func updateBluetooth() {
-        plannerTimer?.invalidate()
-        plannerTimer = nil
-        if let old = bluetoothChannel, planner.shouldDropBluetooth || !planner.bluetoothAllowed {
+    /// "Use Bluetooth" (or the permission) changed.
+    private func bluetoothSettingChanged() {
+        guard running else { return }
+        if !bluetoothAllowed, let old = bluetoothChannel {
             bluetoothChannel = nil
+            let wasConnected = bluetoothConnected
             bluetoothConnected = false
-            planner.disconnected(.bluetooth)
-            old.send(.bye(reason: planner.bluetoothAllowed ? "upgraded" : "bluetooth off"))
-            let id = macID
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-                old.close()
-                self?.scanner?.release(id)
-            }
+            closeBluetooth(old, saying: "bluetooth off")
+            if wasConnected { search.disconnected(.bluetooth, now: Date()) }
         }
-        let now = Date()
-        var wait = planner.nextDeadline(after: now)
-        if planner.wantsBluetooth(now: now), bluetoothChannel == nil, let scanner, scanner.isUsable {
-            if let retry = bluetoothRetryAt, retry > now {
-                scanner.unwant(macID)
-                wait = min(wait ?? retry, retry)
-            } else {
-                scanner.want(macID) { [weak self] channel in self?.bluetoothOpened(channel) }
-            }
-        } else {
-            scanner?.unwant(macID)
-        }
-        if let wait {
-            plannerTimer = Timer.scheduledTimer(withTimeInterval: max(0.1, wait.timeIntervalSince(now)), repeats: false) { [weak self] _ in
-                MainActor.assumeIsolated { self?.updateBluetooth() }
-            }
+        bluetoothStateChanged()
+    }
+
+    private func closeBluetooth(_ old: CompanionChannel, saying reason: String) {
+        old.send(.bye(reason: reason))
+        let id = macID
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            old.close()
+            self?.scanner?.release(id)
         }
     }
 
@@ -815,25 +930,27 @@ final class MacLink: Identifiable {
         channel.onClose = { [weak self, weak channel] _ in
             guard let self, self.bluetoothChannel === channel else { return }
             self.bluetoothChannel = nil
+            let wasConnected = self.bluetoothConnected
             self.bluetoothConnected = false
-            self.planner.disconnected(.bluetooth)
             self.scanner?.release(self.macID)
-            // Out of range, or the Mac went away: pause before looking again.
-            self.bluetoothRetryAt = Date().addingTimeInterval(Self.bluetoothRetryAfter)
-            self.updateBluetooth()
+            guard self.running else { return }
+            if wasConnected {
+                self.search.disconnected(.bluetooth, remaining: self.networkStatus == .connected ? .network : nil, now: Date())
+            }
+            // Still in Bluetooth's phase: apply() asks the scanner again.
+            self.apply()
         }
         channel.start()
+        publish()
     }
 
     /// The Mac welcomed us over Bluetooth.
     private func bluetoothWelcomed(macName: String) {
-        needsRescan = false
-        bluetoothRetryAt = nil
         update { $0.name = macName }
         bluetoothConnected = true
-        planner.connected(.bluetooth)
+        search.connected(.bluetooth)
         // The network may have come up while this was connecting: then this goes straight away.
-        updateBluetooth()
+        apply()
     }
 
     /// Hello, with which of the Mac's keys this is and proof that this TLS session was made with it.
@@ -846,7 +963,7 @@ final class MacLink: Identifiable {
 
     private static func describe(_ error: Error) -> String {
         if let nw = error as? NWError, case .tls = nw {
-            return "The Mac didn't accept this phone's key. Pair again from the Mac's Settings → iPhone."
+            return "The Mac didn't accept this phone's key. Scan the pairing code again from the Mac's Settings → iPhone."
         }
         return error.localizedDescription
     }
