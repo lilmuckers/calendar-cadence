@@ -287,3 +287,32 @@ struct MissedActivityTests {
         #expect(PhonePrefs().liveActivityInProgress)
     }
 }
+
+@Suite("Spotify renewal errors")
+struct SpotifyRenewalErrorTests {
+    private func wrapped(_ underlying: NSError?) -> NSError {
+        NSError(domain: "com.spotify.sdk.login", code: 2,
+                userInfo: underlying.map { [NSUnderlyingErrorKey: $0] } ?? [:])
+    }
+
+    @Test func aWrappedNetworkErrorIsOffline() {
+        let offline = NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet)
+        #expect(SpotifyRemote.isNetworkFailure(wrapped(offline)))
+        #expect(SpotifyRemote.isNetworkFailure(wrapped(wrapped(offline))))
+    }
+
+    @Test func aBareNetworkErrorIsOffline() {
+        #expect(SpotifyRemote.isNetworkFailure(NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut)))
+    }
+
+    @Test func aRejectionIsNotOffline() {
+        #expect(!SpotifyRemote.isNetworkFailure(wrapped(nil)))
+        #expect(!SpotifyRemote.isNetworkFailure(wrapped(NSError(domain: "invalid_grant", code: 400))))
+    }
+
+    @Test func theChainNamesEveryLayer() {
+        let text = SpotifyRemote.describeChain(wrapped(NSError(domain: NSURLErrorDomain, code: -1009)))
+        #expect(text.contains("com.spotify.sdk.login 2"))
+        #expect(text.contains("\(NSURLErrorDomain) -1009"))
+    }
+}
