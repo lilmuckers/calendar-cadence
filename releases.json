@@ -1,5 +1,35 @@
 [
  {
+  "tag": "v1.1.0",
+  "name": "Cadence 1.1.0",
+  "url": "https://github.com/lilmuckers/calendar-cadence/releases/tag/v1.1.0",
+  "date": "2026-12-16T11:02:49Z",
+  "pre": false,
+  "body": "## Cadence 1.1.0\n\n_Released 2026-12-16 · minor release_\n\n> [!NOTE]\n> Signed with a Developer ID and notarized by Apple.\n\n## What's Changed\n\n### 🖥️ Mac app\n#### ✨ New features\n* Reconnect the iPhone to its Mac in cycles, and keep Bluetooth working by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/185\n* Choose how far ahead meetings load: days, this week or weeks by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/186\n\n### 📱 iPhone app\n#### ✨ New features\n* Reconnect the iPhone to its Mac in cycles, and keep Bluetooth working by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/185\n* Choose how far ahead meetings load: days, this week or weeks by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/186\n#### 🐛 Fixes and improvements\n* Keep the Spotify session when a renewal fails on the network by @lilmuckers in https://github.com/lilmuckers/calendar-cadence/pull/184\n\n**Full Changelog**: https://github.com/lilmuckers/calendar-cadence/compare/v1.0.9...v1.1.0\n\n## 📥 Install\n\n1. Download **Cadence-1.1.0.dmg** below.\n2. Open it and drag **Cadence** into **Applications**.\n3. Launch Cadence from Applications and allow calendar access when asked.\n\nRequires macOS 14 or later on Apple Silicon.\n\n<details>\n<summary>Downloads and checksums</summary>\n\n| File | What it is |\n|---|---|\n| `Cadence-1.1.0.dmg` | Disk image, drag to Applications |\n| `Cadence-1.1.0.zip` | The same app, zipped (for scripted installs) |\n| `SHA256SUMS.txt` | Checksums for both |\n\n```text\n01110b30859ce56cb9036b17fd715f11611fdf31d944505b921df039fbac5c4f  Cadence-1.1.0.dmg\ncd04059f6412d80f4c67c028de354eb8ee0ca15b2dd0ecd333a28ac80ce01b0b  Cadence-1.1.0.zip\n```\n\nCheck a download with `shasum -a 256 -c SHA256SUMS.txt`.\n</details>\n",
+  "assets": [
+   {
+    "name": "Cadence-1.1.0.dmg",
+    "size": 7413748,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v1.1.0/Cadence-1.1.0.dmg"
+   },
+   {
+    "name": "Cadence-1.1.0.zip",
+    "size": 5292558,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v1.1.0/Cadence-1.1.0.zip"
+   },
+   {
+    "name": "Cadence.dmg",
+    "size": 7413748,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v1.1.0/Cadence.dmg"
+   },
+   {
+    "name": "SHA256SUMS.txt",
+    "size": 168,
+    "url": "https://github.com/lilmuckers/calendar-cadence/releases/download/v1.1.0/SHA256SUMS.txt"
+   }
+  ]
+ },
+ {
   "tag": "v1.0.9",
   "name": "Cadence 1.0.9",
   "url": "https://github.com/lilmuckers/calendar-cadence/releases/tag/v1.0.9",
