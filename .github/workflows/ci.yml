@@ -50,6 +50,23 @@ jobs:
       - name: Run tests
         run: scripts/test.sh --xunit-output build/junit.xml
 
+      # The release ships a universal app (arm64 + x86_64). The runner is Apple Silicon, so the tests
+      # above only cover arm64: this builds the whole app for both, catching Intel-only build breaks.
+      - name: Build universal app (arm64 + Intel)
+        env:
+          ARCHS: arm64 x86_64
+        run: |
+          scripts/build.sh
+          lipo -archs build/Cadence.app/Contents/MacOS/Cadence
+          for bin in Cadence cadence-mcp cadence-watchdog; do
+            for arch in arm64 x86_64; do lipo build/Cadence.app/Contents/MacOS/$bin -verify_arch $arch; done
+          done
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then
+            echo "Rosetta is available: the Intel slice could run here."
+          else
+            echo "No Rosetta on this runner: the Intel slice is built but not run."
+          fi
+
       # Docker-free macOS variant of the action: adds a "Unit test results" check and a PR comment.
       - name: Publish test results
         if: ${{ !cancelled() }}

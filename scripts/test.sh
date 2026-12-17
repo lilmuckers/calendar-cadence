@@ -27,7 +27,7 @@ SWIFT
 swiftc -target "$TARGET" -Onone -g -parse-as-library \
   -F "$FW" -I "$FW" -L "$FW" -plugin-path "$PLUGINS" \
   -Xlinker -rpath -Xlinker "$FW" -Xlinker -rpath -Xlinker "$INTEROP" \
-  -I "$BUILD/core" -L "$BUILD/core" -lCadenceCore \
+  -I "$BUILD/core/$ARCH" -L "$BUILD/core/$ARCH" -lCadenceCore \
   -o "$BUILD/CadenceTests" \
   "$BUILD/TestMain.swift" "$ROOT"/Tests/CadenceCoreTests/*.swift
 

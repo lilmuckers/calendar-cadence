@@ -17,7 +17,7 @@ _Released {{DATE}} · {{BUMP}} release_
 2. Open it and drag **Cadence** into **Applications**.
 3. Launch Cadence from Applications and allow calendar access when asked.
 
-Requires macOS 14 or later on Apple Silicon.
+Requires macOS 14 or later, on Apple Silicon or Intel.
 
 <details>
 <summary>Downloads and checksums</summary>

@@ -263,6 +263,7 @@ jobs:
 
       - name: Build Cadence.app
         env:
+          ARCHS: arm64 x86_64   # universal: Apple Silicon and Intel Macs
           CODESIGN_IDENTITY: ${{ env.HAS_SIGNING == 'true' && secrets.CODESIGN_IDENTITY || '' }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
@@ -274,6 +275,9 @@ jobs:
           fi
           scripts/build.sh
           codesign --verify --deep --strict --verbose=2 build/Cadence.app
+          for bin in Cadence cadence-mcp cadence-watchdog; do
+            for arch in arm64 x86_64; do lipo build/Cadence.app/Contents/MacOS/$bin -verify_arch $arch; done
+          done
 
       - name: Notarize app
         id: notarize
