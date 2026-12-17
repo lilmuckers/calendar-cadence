@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
 # Build Cadence.app into ./build. Usage: scripts/build.sh [--run]
+# Builds for this Mac's architecture; set ARCHS="arm64 x86_64" for a universal app (as the release does).
 # Set CODESIGN_IDENTITY to a "Developer ID"/"Apple Development" identity to keep the calendar
 # permission across rebuilds; the default ad-hoc signature changes each build, so macOS may re-ask.
 source "$(dirname "$0")/common.sh"
-build_core
+for arch in "${ARCHS[@]}"; do build_core "$arch"; done
 
 APP="$BUILD/Cadence.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-swiftc -target "$TARGET" "${OPT[@]}" -parse-as-library -module-name Cadence \
-  -I "$BUILD/core" -L "$BUILD/core" -lCadenceCore \
+APP_SOURCES=()
+while IFS= read -r f; do APP_SOURCES+=("$f"); done \
+  < <(find "$ROOT/Sources/Cadence" "$ROOT/Sources/CadenceShared" "$ROOT/Sources/CadenceArt" -name '*.swift')
+build_executable "$APP/Contents/MacOS/Cadence" "${OPT[@]}" -parse-as-library -module-name Cadence \
   -framework AppKit -framework SwiftUI -framework EventKit -framework MapKit \
   -framework CoreLocation -framework ServiceManagement -framework Network -framework CoreBluetooth -framework CoreImage -framework MediaPlayer -framework AVFoundation \
-  -o "$APP/Contents/MacOS/Cadence" \
-  $(find "$ROOT/Sources/Cadence" "$ROOT/Sources/CadenceShared" "$ROOT/Sources/CadenceArt" -name '*.swift')
+  "${APP_SOURCES[@]}"
 
 cp "$ROOT/Support/Info.plist" "$APP/Contents/Info.plist"
 # Version from the newest release tag (or the release workflow's VERSION / BUILD_NUMBER), so About is right.
@@ -53,17 +55,13 @@ SIGN_FLAGS=(--force --options runtime)
 [[ -n "${CODESIGN_IDENTITY:-}" ]] && SIGN_FLAGS+=(--timestamp)
 
 # stdio MCP helper for AI assistants (relays to the app's Unix socket).
-swiftc -target "$TARGET" "${OPT[@]}" -module-name CadenceMCP \
-  -I "$BUILD/core" -L "$BUILD/core" -lCadenceCore \
-  -o "$APP/Contents/MacOS/cadence-mcp" \
+build_executable "$APP/Contents/MacOS/cadence-mcp" "${OPT[@]}" -module-name CadenceMCP \
   "$ROOT/Sources/CadenceMCP/main.swift"
 codesign "${SIGN_FLAGS[@]}" --identifier com.cadence.calendarmonitor.mcp \
   --sign "${CODESIGN_IDENTITY:--}" "$APP/Contents/MacOS/cadence-mcp"
 
 # Watches the app and reopens it after a crash (see CrashReporter.swift).
-swiftc -target "$TARGET" "${OPT[@]}" -module-name CadenceWatchdog \
-  -I "$BUILD/core" -L "$BUILD/core" -lCadenceCore \
-  -o "$APP/Contents/MacOS/cadence-watchdog" \
+build_executable "$APP/Contents/MacOS/cadence-watchdog" "${OPT[@]}" -module-name CadenceWatchdog \
   "$ROOT/Sources/CadenceWatchdog/main.swift"
 codesign "${SIGN_FLAGS[@]}" --identifier com.cadence.calendarmonitor.watchdog \
   --sign "${CODESIGN_IDENTITY:--}" "$APP/Contents/MacOS/cadence-watchdog"
@@ -71,7 +69,7 @@ codesign "${SIGN_FLAGS[@]}" --identifier com.cadence.calendarmonitor.watchdog \
 codesign "${SIGN_FLAGS[@]}" --sign "${CODESIGN_IDENTITY:--}" \
   --entitlements "$ROOT/Support/Cadence.entitlements" "$APP"
 
-echo "Built $APP"
+echo "Built $APP ($(lipo -archs "$APP/Contents/MacOS/Cadence"))"
 if [[ "${1:-}" == "--run" ]]; then
   pkill -x Cadence 2>/dev/null || true
   open "$APP"

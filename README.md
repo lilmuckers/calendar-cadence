@@ -26,7 +26,7 @@ finds the join link wherever it's hiding, and — 30 seconds before you're due �
 
 <a href="https://github.com/lilmuckers/calendar-cadence/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/lilmuckers/calendar-cadence?style=flat-square&label=latest&color=34C759"></a>
 <br>
-<sub>Free and open source · macOS 14 Sonoma or later · Apple silicon · about 6 MB · signed and notarized by Apple</sub>
+<sub>Free and open source · macOS 14 Sonoma or later · Apple silicon and Intel · about 10 MB · signed and notarized by Apple</sub>
 <br>
 <sub><a href="#-install">How to install</a> · <a href="https://github.com/lilmuckers/calendar-cadence/releases/latest">Release notes, ZIP and checksums</a> · <a href="https://github.com/lilmuckers/calendar-cadence/releases">All versions</a></sub>
 
@@ -276,7 +276,7 @@ If your build has a Microsoft app built in, skip this and click **Sign in with M
 3. Open Cadence from Applications. It lives in the menu bar, not the Dock.
 4. A short setup walks you through connecting calendars (macOS Calendar, Google, Microsoft 365 or ICS), picking how loud alerts are, how much of Cadence you want (just the essentials, everything, or your own mix of working hours, running-late messages, the iPhone, browser profiles and AI assistants; each optional feature's Settings tab only shows while it's on, and *Settings → General → Features* changes it later), launching at login and updates. Anything you skip waits in the menu as a checklist, and *Settings → General → Run Setup Again* brings it back.
 
-Needs macOS 14 Sonoma or later on an Apple silicon Mac. Builds are signed and notarized, so Gatekeeper opens them without warnings. Want to check the download? Each release lists SHA-256 checksums in `SHA256SUMS.txt`. Prefer to build it yourself? See below.
+Needs macOS 14 Sonoma or later, on an Apple silicon or Intel Mac (one universal app). Builds are signed and notarized, so Gatekeeper opens them without warnings. Want to check the download? Each release lists SHA-256 checksums in `SHA256SUMS.txt`. Prefer to build it yourself? See below.
 
 ## 🛠️ Build & run
 
@@ -322,6 +322,7 @@ SLACK_CLIENT_ID=1234567890.1234567890                      # optional, for runni
 
 ```bash
 CONFIG=debug scripts/build.sh                                     # debug build
+ARCHS="arm64 x86_64" scripts/build.sh                             # universal (Apple silicon + Intel), as released
 CODESIGN_IDENTITY="Apple Development: you@example.com" scripts/build.sh   # stable signature
 scripts/icon.sh                                                   # regenerate the app icon
 build/Cadence.app/Contents/MacOS/Cadence --screenshots docs/screenshots   # regenerate these images
