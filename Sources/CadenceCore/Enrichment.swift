@@ -683,7 +683,7 @@ public enum PeopleRoster {
     /// The attendee list for assistants (get_enrichments): who's invited, their replies, and which have a brief.
     public static func json(_ meeting: Meeting, enrichments list: [Enrichment]) -> JSONValue {
         let tabs = list.filter { $0.content.knownKind == .people }
-        let people = tabs.first.map { people(for: $0, in: list, meeting: meeting) }
+        let people = tabs.first.map { Self.people(for: $0, in: list, meeting: meeting) }
             ?? MentionMatcher.people(attendees: invite(meeting))
         return .array(people.map { p in
             var o: [String: JSONValue] = ["name": .string(p.name), "on_invite": .bool(p.attendee != nil)]
