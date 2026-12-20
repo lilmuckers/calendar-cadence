@@ -24,7 +24,7 @@
   <meta name="twitter:title" content="Cadence security">
   <meta name="twitter:description" content="Where your data lives, and how it's locked down.">
   <meta name="twitter:image" content="https://cadence.patrick-mckinley.com/assets/og-security.jpg">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
   <header class="site-header">
@@ -32,11 +32,11 @@
       <a class="brand" href="./"><img src="assets/icon-192.png" alt="">Cadence</a>
       <nav>
         <a class="nav-features" href="./#features">Features</a>
+        <a class="nav-opt" href="./#iphone">iPhone</a>
         <a href="automations.html">Automations</a>
-        <a href="downloads.html">Download</a>
         <a href="help.html">Help</a>
         <a class="nav-privacy" href="privacy.html">Privacy</a>
-        <a class="nav-gh" href="https://github.com/lilmuckers/calendar-cadence">GitHub</a>
+        <a class="nav-dl" href="downloads.html">Download</a>
       </nav>
     </div>
   </header>
@@ -49,32 +49,31 @@
     </div>
 
     <div class="sec-summary">
-      <div><span aria-hidden="true">🏠</span><strong>No Cadence servers</strong><p>No accounts, analytics or tracking. Nothing is sent to the developer.</p></div>
-      <div><span aria-hidden="true">🔑</span><strong>Secrets in the Keychain</strong><p>Sign-in tokens and pairing keys never sit in plain files.</p></div>
-      <div><span aria-hidden="true">🔒</span><strong>Encrypted pairing</strong><p>Mac and iPhone talk over TLS on your local network, each phone with its own 256-bit key.</p></div>
-      <div><span aria-hidden="true">🙋</span><strong>You approve actions</strong><p>AI assistants have to ask before they reply to invites or join calls.</p></div>
+      <div><strong>No Cadence servers</strong><p>No accounts, analytics or tracking. Nothing is sent to the developer.</p></div>
+      <div><strong>Secrets in the Keychain</strong><p>Sign-in tokens and pairing keys never sit in plain files.</p></div>
+      <div><strong>Encrypted pairing</strong><p>Mac and iPhone talk over TLS on your local network, each phone with its own 256-bit key.</p></div>
+      <div><strong>You approve actions</strong><p>AI assistants have to ask before they reply to invites or join calls.</p></div>
     </div>
 
     <div class="help-layout">
       <nav class="help-toc" aria-label="On this page">
         <p class="toc-title">On this page</p>
-        <a href="#storage">🗄️ Where data is stored</a>
-        <a href="#pairing">📱 Mac ↔ iPhone link</a>
-        <a href="#signins">🔐 Sign-ins and tokens</a>
-        <a href="#assistants">🤖 AI assistants</a>
-        <a href="#network">🌐 What Cadence connects to</a>
-        <a href="#apps">🧱 The apps themselves</a>
-        <a href="#export">📦 Settings files</a>
-        <a href="#caveats">⚠️ Honest caveats</a>
-        <a href="#faq">❓ FAQ</a>
-        <a href="#report">🐞 Reporting a problem</a>
+        <a href="#storage">Where data is stored</a>
+        <a href="#pairing">Mac ↔ iPhone link</a>
+        <a href="#signins">Sign-ins and tokens</a>
+        <a href="#assistants">AI assistants</a>
+        <a href="#network">What Cadence connects to</a>
+        <a href="#apps">The apps themselves</a>
+        <a href="#export">Settings files</a>
+        <a href="#caveats">Honest caveats</a>
+        <a href="#faq">FAQ</a>
+        <a href="#report">Reporting a problem</a>
       </nav>
 
       <div class="help-body">
 
         <article class="guide" id="storage">
           <header>
-            <span class="guide-emoji" aria-hidden="true">🗄️</span>
             <div><h2>Where your data is stored</h2>
             <p class="guide-meta"><span>Mac</span><span>iPhone</span></p></div>
           </header>
@@ -140,7 +139,6 @@
 
         <article class="guide" id="pairing">
           <header>
-            <span class="guide-emoji" aria-hidden="true">📱</span>
             <div><h2>The link between your Mac and iPhone</h2>
             <p class="guide-meta"><span>Local network only</span><span>A key for each iPhone</span></p></div>
           </header>
@@ -166,7 +164,6 @@
 
         <article class="guide" id="signins">
           <header>
-            <span class="guide-emoji" aria-hidden="true">🔐</span>
             <div><h2>Sign-ins and tokens</h2>
             <p class="guide-meta"><span>Google</span><span>Microsoft 365</span><span>Slack</span><span>Spotify</span></p></div>
           </header>
@@ -184,7 +181,6 @@
 
         <article class="guide" id="assistants">
           <header>
-            <span class="guide-emoji" aria-hidden="true">🤖</span>
             <div><h2>AI assistants (MCP)</h2>
             <p class="guide-meta"><span>Mac</span><span>Off until you turn it on</span></p></div>
           </header>
@@ -205,7 +201,6 @@
 
         <article class="guide" id="network">
           <header>
-            <span class="guide-emoji" aria-hidden="true">🌐</span>
             <div><h2>What Cadence connects to</h2>
             <p class="guide-meta"><span>Only what you set up</span><span>No tracking</span></p></div>
           </header>
@@ -229,7 +224,6 @@
 
         <article class="guide" id="apps">
           <header>
-            <span class="guide-emoji" aria-hidden="true">🧱</span>
             <div><h2>The apps themselves</h2>
             <p class="guide-meta"><span>Open source</span><span>Signed</span></p></div>
           </header>
@@ -243,7 +237,6 @@
 
         <article class="guide" id="export">
           <header>
-            <span class="guide-emoji" aria-hidden="true">📦</span>
             <div><h2>Settings files</h2>
             <p class="guide-meta"><span>Mac</span><span>.cadconf</span></p></div>
           </header>
@@ -256,7 +249,6 @@
 
         <article class="guide" id="caveats">
           <header>
-            <span class="guide-emoji" aria-hidden="true">⚠️</span>
             <div><h2>Honest caveats</h2>
             <p class="guide-meta"><span>Worth knowing</span></p></div>
           </header>
@@ -270,7 +262,6 @@
 
         <article class="guide" id="faq">
           <header>
-            <span class="guide-emoji" aria-hidden="true">❓</span>
             <div><h2>Frequently asked questions</h2></div>
           </header>
           <dl class="faq">
@@ -295,7 +286,6 @@
 
         <article class="guide" id="report">
           <header>
-            <span class="guide-emoji" aria-hidden="true">🐞</span>
             <div><h2>Reporting a security problem</h2></div>
           </header>
           <p>Found something? Thank you. Please don't post the details publicly. <a href="https://github.com/lilmuckers/calendar-cadence/issues/new">Open a GitHub issue</a> saying you've found a security problem, without the details, and we'll set up a private way to share them.</p>
@@ -314,6 +304,7 @@
         <a href="help.html">Help</a>
         <a href="privacy.html">Privacy Policy</a>
         <a href="security.html" aria-current="page">Security</a>
+        <a href="https://reprise.patrick-mckinley.com/">Cadence Reprise</a>
         <a href="https://github.com/lilmuckers/calendar-cadence">GitHub</a>
       </nav>
       <span class="copyright">© 2026 Patrick McKinley</span>
