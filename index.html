@@ -24,366 +24,402 @@
   <meta name="twitter:title" content="Cadence">
   <meta name="twitter:description" content="Your calendar, gently panicking on your behalf. A Mac menu-bar app and iPhone desk clock that makes sure you never miss a meeting.">
   <meta name="twitter:image" content="https://cadence.patrick-mckinley.com/assets/og-cadence.jpg">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="home.css?v=3">
+  <script>document.documentElement.classList.add("js")</script>
 </head>
-<body>
-  <header class="site-header">
-    <div class="wrap">
-      <a class="brand" href="./"><img src="assets/icon-192.png" alt="">Cadence</a>
-      <nav>
-        <a class="nav-features" href="#features">Features</a>
-        <a href="automations.html">Automations</a>
-        <a href="downloads.html">Download</a>
-        <a href="help.html">Help</a>
-        <a class="nav-privacy" href="privacy.html">Privacy</a>
-        <a class="nav-gh" href="https://github.com/lilmuckers/calendar-cadence">GitHub</a>
-      </nav>
-    </div>
-  </header>
+<body class="home">
 
-  <main>
-    <div class="wrap hero">
-      <img class="icon" src="assets/icon-512.png" alt="Cadence app icon: a panicking calendar page with googly eyes shouting LATE!">
-      <h1>Cadence</h1>
-      <p class="tagline">Your calendar, gently panicking on your behalf. A tiny native macOS menu-bar app, with an iPhone desk companion, that makes sure you're never late for a meeting again.</p>
-      <div class="badges">
-        <span class="badge">macOS 14+</span>
-        <span class="badge">iOS 17+</span>
-        <span class="badge">Android soon</span>
-        <span class="badge">Native Swift &amp; SwiftUI</span>
-        <span class="badge">Zero dependencies</span>
-        <span class="badge">Runs locally</span>
-      </div>
-      <div class="download-card" data-download-card>
-        <div class="download-buttons">
-        <a class="download-btn" data-dl-primary href="https://github.com/lilmuckers/calendar-cadence/releases/download/v1.1.1/Cadence-1.1.1.dmg">
-          <svg class="apple" viewBox="0 0 814 1000" aria-hidden="true"><path fill="currentColor" d="M788 341c-6 4-108 62-108 190 0 149 131 202 135 203-1 3-21 72-69 142-43 62-88 124-156 124s-86-40-165-40c-77 0-104 41-166 41s-106-57-156-127C45 791 0 666 0 547c0-191 124-292 246-292 65 0 119 43 160 43 39 0 100-45 174-45 28 0 129 2 196 97zM555 157c31-37 53-88 53-139 0-7-1-14-2-20-50 2-110 34-146 76-28 32-55 83-55 135 0 8 1 16 2 18 3 1 9 2 14 2 45 0 102-30 134-72z"/></svg>
-          <span class="download-label"><strong>Download for Mac</strong><small><span data-dl-version>Version 1.1.1</span> · <span data-dl-size>12.2 MB · .dmg</span></small></span>
-        </a>
-        <span class="download-btn soon" role="img" aria-label="Coming soon to the iPhone App Store">
-          <svg class="apple" viewBox="0 0 814 1000" aria-hidden="true"><path fill="currentColor" d="M788 341c-6 4-108 62-108 190 0 149 131 202 135 203-1 3-21 72-69 142-43 62-88 124-156 124s-86-40-165-40c-77 0-104 41-166 41s-106-57-156-127C45 791 0 666 0 547c0-191 124-292 246-292 65 0 119 43 160 43 39 0 100-45 174-45 28 0 129 2 196 97zM555 157c31-37 53-88 53-139 0-7-1-14-2-20-50 2-110 34-146 76-28 32-55 83-55 135 0 8 1 16 2 18 3 1 9 2 14 2 45 0 102-30 134-72z"/></svg>
-          <span class="download-label"><small>Coming soon to the</small><strong>iPhone App Store</strong></span>
-        </span>
-        <span class="download-btn soon" role="img" aria-label="Coming soon to Google Play for Android">
-          <svg class="play" viewBox="0 0 24 28" aria-hidden="true"><path fill="currentColor" d="M2 2.2v23.6a1.6 1.6 0 0 0 2.4 1.4l18.8-11.8a1.6 1.6 0 0 0 0-2.8L4.4.8A1.6 1.6 0 0 0 2 2.2Z"/></svg>
-          <span class="download-label"><small>Coming soon to</small><strong>Google Play</strong></span>
-        </span>
-        </div>
-        <ul class="download-facts">
-          <li>macOS 14 Sonoma or later</li>
-          <li>Apple silicon</li>
-          <li>Signed &amp; notarized by Apple</li>
-          <li>Free</li>
-        </ul>
-        <p class="download-more"><span data-dl-date>Released 17 Dec 2026</span><span class="sep" aria-hidden="true"></span>Also as <a data-dl-zip href="https://github.com/lilmuckers/calendar-cadence/releases/download/v1.1.1/Cadence-1.1.1.zip">.zip (9.6 MB)</a> · <a data-dl-notes href="https://github.com/lilmuckers/calendar-cadence/releases/tag/v1.1.1">What's new</a> · <a href="downloads.html">All versions</a></p>
-      </div>
-      <img class="shot" src="assets/menubar.png" alt="Menu bar showing Cadence: 8m · Design Review">
-    </div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- The googly calendar, drawn small for section markers -->
+    <symbol id="googly" viewBox="0 0 20 18">
+      <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="1.5" y="3" width="17" height="14" rx="3.2" stroke-width="1.4"/>
+        <path d="M6 1.2v3 M14 1.2v3" stroke-width="1.4"/>
+        <circle cx="7" cy="10" r="2.6" stroke-width="1.2"/><circle cx="13" cy="10" r="2.6" stroke-width="1.2"/>
+      </g>
+      <circle cx="7.8" cy="10.6" r="1.1" fill="currentColor"/><circle cx="12.2" cy="9.4" r="1.1" fill="currentColor"/>
+    </symbol>
+    <!-- Line icons from lucide (ISC) -->
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/><circle cx="12" cy="12" r="10"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="m2 2 20 20"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.86a10 10 0 0 1 14 0"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="apple" viewBox="0 0 814 1000"><path fill="currentColor" stroke="none" d="M788 341c-6 4-108 62-108 190 0 149 131 202 135 203-1 3-21 72-69 142-43 62-88 124-156 124s-86-40-165-40c-77 0-104 41-166 41s-106-57-156-127C45 791 0 666 0 547c0-191 124-292 246-292 65 0 119 43 160 43 39 0 100-45 174-45 28 0 129 2 196 97zM555 157c31-37 53-88 53-139 0-7-1-14-2-20-50 2-110 34-146 76-28 32-55 83-55 135 0 8 1 16 2 18 3 1 9 2 14 2 45 0 102-30 134-72z"/></symbol>
+  </defs>
+</svg>
 
-    <nav class="chapter-bar" aria-label="Sections of this page">
-      <div class="wrap">
-        <div class="chapter-links">
-          <a href="#ch-alerts">Alerts</a>
-          <a href="#ch-day">Your day</a>
-          <a href="#ch-iphone">iPhone</a>
-          <a href="#ch-assistants">Assistants</a>
-          <a href="#ch-more">More</a>
-        </div>
-        <a class="chapter-dl" href="downloads.html" data-chapter-dl><span class="long">Download for Mac</span><span class="short">Download</span></a>
-      </div>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="assets/icon-192.png" alt="">Cadence</a>
+    <nav>
+      <a class="nav-features" href="#features">Features</a>
+      <a class="nav-opt" href="#iphone">iPhone</a>
+      <a href="automations.html">Automations</a>
+      <a href="help.html">Help</a>
+      <a class="nav-privacy" href="privacy.html">Privacy</a>
+      <a class="nav-dl" href="downloads.html">Download</a>
     </nav>
+  </div>
+</header>
 
-    <div class="chapter-head" id="ch-alerts">
-      <div class="wrap"><p><span>Alerts</span>Hard to miss, and harder to ignore.</p></div>
+<main>
+  <div class="wrap top">
+    <div class="top-grid">
+      <h1>Never late<br>for a meeting<br>again</h1>
+      <div>
+        <p class="lede">Your calendar, gently panicking on your behalf. A countdown in your menu bar, a desk clock on your iPhone, and a full-screen nudge when it’s time to join.</p>
+        <div class="download-card" data-download-card>
+          <div class="ctas">
+            <a class="button primary" data-dl-primary href="https://github.com/lilmuckers/calendar-cadence/releases/download/v1.1.1/Cadence-1.1.1.dmg">
+              <svg class="logo" aria-hidden="true"><use href="#apple"/></svg>
+              <span class="download-label"><strong>Download for Mac</strong><small><span data-dl-version>Version 1.1.1</span> · <span data-dl-size>12.2 MB · .dmg</span></small></span>
+            </a>
+            <span class="button soon" role="img" aria-label="Coming soon to the iPhone App Store">
+              <svg class="logo" aria-hidden="true"><use href="#apple"/></svg>
+              <span class="download-label"><small>Coming soon to the</small><strong>App Store</strong></span>
+            </span>
+            <span class="button soon" role="img" aria-label="Coming soon to Google Play for Android">
+              <svg class="logo play" viewBox="0 0 24 28" aria-hidden="true"><path fill="currentColor" d="M2 2.2v23.6a1.6 1.6 0 0 0 2.4 1.4l18.8-11.8a1.6 1.6 0 0 0 0-2.8L4.4.8A1.6 1.6 0 0 0 2 2.2Z"/></svg>
+              <span class="download-label"><small>Coming soon to</small><strong>Google Play</strong></span>
+            </span>
+          </div>
+          <p class="req download-more">Free · macOS 14+ · <span data-dl-date>Released 17 Dec 2026</span><span class="sep" aria-hidden="true"></span><a data-dl-zip href="https://github.com/lilmuckers/calendar-cadence/releases/download/v1.1.1/Cadence-1.1.1.zip">.zip (9.6 MB)</a> · <a data-dl-notes href="https://github.com/lilmuckers/calendar-cadence/releases/tag/v1.1.1">What’s new</a> · <a href="downloads.html">All versions</a></p>
+        </div>
+      </div>
     </div>
+  </div>
 
-    <section id="features">
-      <div class="wrap feature">
-        <div class="media"><img src="assets/takeover.jpg" alt="Full-screen alert: Starting in 0:23, Design Review, Join Google Meet"></div>
-        <div>
-          <h2>A full-screen nudge you can't miss</h2>
-          <p>30 seconds before a meeting (configurable), Cadence covers every display with a countdown and a big <strong>Join</strong> button.</p>
-          <p><kbd>Return</kbd> joins · <kbd>Esc</kbd> dismisses · <strong>Snooze</strong> nags you again a minute later.</p>
-          <p>Want more warning? Add an optional heads-up notification a few minutes before each meeting.</p>
-        </div>
-      </div>
-    </section>
+  <div class="shot">
+    <img class="menubar-shot" src="assets/menubar.png" width="1120" height="60" alt="Menu bar showing Cadence: 8m · Design Review">
+    <img class="takeover" src="assets/takeover.jpg" width="2880" height="1800" alt="Full-screen alert: Starting in 0:23, Design Review, Join Google Meet, Snooze or Dismiss">
+  </div>
 
-    <section>
-      <div class="wrap feature flip">
-        <div class="media">
-          <div class="late-demo" role="img" aria-label="Illustration: a red, shaking alert reading SERIOUSLY. JOIN. NOW. with letters falling off and piling at the bottom">
-            <div class="late-head">SERIOUSLY. JOIN. NOW.</div>
-            <div class="late-ring"><span>-3</span><span class="loose">:</span><span>1</span><span class="loose2">2</span></div>
-            <div class="late-title">D<span class="gone">e</span>sign Re<span class="gone">v</span>iew</div>
-            <div class="late-pile"><span>e</span><span>v</span><span>N</span><span>i</span><span>O</span></div>
-          </div>
-        </div>
-        <div>
-          <h2>Ignore it and it gets upset</h2>
-          <p>Once the meeting has started and you still haven't joined, the alert turns redder, pulses faster, flashes at the edges and starts to shake. The heading goes from <em>Started</em> to <em>You're late</em> to <em>They're waiting for you</em>.</p>
-          <p>Three minutes late, it falls apart: letters ping off the title and pile up at the bottom of the screen, and the countdown's digits rattle loose inside the ring, still counting. Reduce Motion keeps the colour and drops the theatrics.</p>
-          <p>Pick when an ignored alert gives up and closes (1–10 minutes, or never), and preview the whole meltdown from <em>Settings → Alerts</em>.</p>
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <div class="wrap feature">
-        <div class="media">
-          <div class="late-card" role="img" aria-label="Illustration: a Running late card offering to send a message via the Teams meeting chat, with a suggested message and 2, 5 and 10 minute buttons">
-            <div class="late-card-title">Running late? Let them know</div>
-            <div class="late-card-row"><span class="label">Send via</span><span class="pick">Teams meeting chat <em>from Work</em> <b>✓</b></span></div>
-            <div class="late-card-row"><span class="label">Message</span><span class="msg">Just wrapping up my previous meeting — there in 2 mins!</span></div>
-            <div class="late-card-buttons"><span class="primary">2 mins</span><span>5 mins</span><span>10 mins</span></div>
-          </div>
-        </div>
-        <div>
-          <h2>Running late? It tells them.</h2>
-          <p>Once a meeting has started, the alert offers to send a quick message <strong>as you</strong>. It picks the meeting's own channel first: the Teams meeting chat, Google Chat for Meet, the Slack huddle's channel. Then it tries your domain rules (like <em>@client.com → Slack</em>), then email. Every option is checked before you send.</p>
-          <p>The suggested message depends on what came before: wrapping up the previous meeting, a breather between back-to-backs, or just running a few minutes late. Pick <strong>2</strong>, <strong>5</strong> or <strong>10</strong> minutes and the alert backs off until then.</p>
-          <p>Off until you allow it per account in <em>Settings → Accounts</em>. Right-click any meeting → <strong>Send Running Late</strong> to send one straight away.</p>
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <div class="wrap feature flip">
-        <div class="media"><img src="assets/banner.jpg" alt="Compact banner: Design Review, starts in 0:23, Join" class="w-420"></div>
-        <div>
-          <h2>…but never while you're presenting</h2>
-          <p>Sharing your screen in Zoom or Teams, or running a Keynote or PowerPoint slideshow? Displays being shown are never covered — a small banner appears elsewhere instead.</p>
-          <p>On a call? You get a quiet banner with no focus stealing.</p>
-        </div>
-      </div>
-    </section>
-
-    <div class="chapter-head" id="ch-day">
-      <div class="wrap"><p><span>Your day</span>Today's meetings, your breaks and your replies.</p></div>
-    </div>
-
-    <section>
-      <div class="wrap feature">
-        <div class="media"><img src="assets/menu.jpg" alt="Today's agenda dropdown with colour-coded meetings and Join buttons" class="w-440"></div>
-        <div>
-          <h2>Today, at a glance</h2>
-          <p>Click the menu bar for a colour-coded agenda with times, attendees, a live <strong>NOW</strong> badge and one-click <strong>Join</strong> on everything joinable.</p>
-          <p>In-person meetings get a map, live travel time and a "leave in 12m" hint, plus a "time to leave" reminder based on live traffic.</p>
-          <p>Up top, the googly calendar follows your day: a coffee before work, how long your focus time is clear for, your breaks, and a wave with the day's recap once work ends. As your hours finish, a quiet notification sums up the day's meetings and focus time.</p>
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <div class="wrap feature flip">
-        <div class="media panels">
-          <img src="assets/panel.jpg" alt="Floating countdown panel: Up next, Design Review in 7:19">
-          <div class="panel-row">
-            <img src="assets/panel-compact.jpg" alt="Compact panel: Design Review at 11:00, 7:19, Join">
-            <img src="assets/panel-mini.jpg" alt="Mini panel: 7:19 and a Join button">
-          </div>
-        </div>
-        <div>
-          <h2>A countdown that floats</h2>
-          <p>A glass pill that sits above everything, on every Space. Drag it anywhere and it snaps to the edges.</p>
-          <p>Pick <strong>Standard</strong>, <strong>Compact</strong> or an ultra-small <strong>Mini</strong>, and let it <strong>grow</strong> as the meeting gets close: one size up at 15 minutes, full size at 5. Show it only when something starts soon, and right-click any event to keep it (or the whole series) off the panel.</p>
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <div class="wrap feature">
-        <div class="media"><img src="assets/clash.jpg" alt="Double-booked! Which one should I alert you for?" class="w-380"></div>
-        <div>
-          <h2>Double-booked? It asks.</h2>
-          <p>When two real meetings overlap, Cadence asks which one you want alerts for. Your choice sticks; the other is quietly muted. Back-to-backs that only touch, or overlap by a few seconds, don't count (you pick how much in Settings).</p>
-          <p>Then just ignore the other one, or decline it with a note to the organiser: pick a suggested one or write your own, from the Mac or the iPhone. Only that occurrence is declined, never the whole series.</p>
-          <p>Picked wrong? Right-click either meeting for <strong>Clash Alerts</strong> to switch, alert for both or be asked again, or reset every choice in Settings.</p>
-        </div>
-      </div>
-    </section>
-
-    <section id="work">
-      <div class="wrap feature flip">
-        <div class="media">
-          <div class="work-demo" role="img" aria-label="Illustration: an invite for Budget sync flagged Lands on Lunch, 12:30 to 13:30, with Accept, Maybe and Decline buttons; a nudge saying Lunch starts now; and a day strip of meetings, breaks and focus time">
-            <div class="work-card">
-              <div class="wc-title">Budget sync</div>
-              <div class="wc-sub">Tomorrow · 12:45 – 13:15 · from Sam</div>
-              <span class="wc-flag">🥪 Lands on Lunch (12:30 – 13:30)</span>
-              <div class="wc-buttons"><span>Accept</span><span>Maybe</span><span class="primary">Decline</span></div>
-            </div>
-            <div class="work-card nudge"><span class="wc-icon">🥪</span><div><div class="wc-title">Lunch starts now</div><div class="wc-sub">Nothing until 13:30. Go on.</div></div></div>
-            <div class="day-strip" aria-hidden="true"><span class="f" style="flex:2"></span><span class="m" style="flex:1"></span><span class="m" style="flex:1"></span><span class="b" style="flex:1"></span><span class="f" style="flex:2"></span><span class="m" style="flex:1"></span><span class="b" style="flex:.5"></span><span class="m" style="flex:1"></span></div>
-            <div class="day-legend" aria-hidden="true"><span><i style="background:#5e5ce6"></i>Meetings</span><span><i style="background:#ff9f0a"></i>Breaks</span><span><i style="background:#30a14e"></i>Focus time</span></div>
-          </div>
-        </div>
-        <div>
-          <h2>It sticks up for your lunch break</h2>
-          <p>Set your hours for each weekday and the breaks you want kept clear (lunch, a walk, the school run) in <em>Settings → Work</em>. Invites that land on a break or outside your hours say so, right on the invite.</p>
-          <p>You get a nudge when a break starts, and a warning five minutes before if the meeting you're in is about to run into one. A meeting booked over a break asks like a double-booking: keep the break, or give it up just for today.</p>
-          <p>Assistants respect it too: <code>find_free_time</code> only offers time inside your hours, with breaks kept out. <a href="help.html#work">How to set it up →</a></p>
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <div class="wrap feature">
-        <div class="media"><img src="assets/invites.jpg" alt="Good morning! RSVP time: three invites with Accept, Maybe and Decline buttons and a colour picker" class="w-400"></div>
-        <div>
-          <h2>RSVP without opening your calendar</h2>
-          <p>Each morning Cadence gathers every invite still waiting for a reply into one card: <strong>Accept</strong>, <strong>Maybe</strong> or <strong>Decline</strong>, and pick a colour while you're there, under the names you gave your Google Calendar colour labels. Invites for a recurring meeting say when the next one is. The button you press lights up straight away and the row flashes once it's saved. New invites get the same card, or a notification with reply buttons, as soon as they arrive.</p>
-          <p>Replies go straight to your Google and Microsoft 365 accounts, and the organiser hears back as usual.</p>
-        </div>
-      </div>
-    </section>
-
-    <div class="chapter-head" id="ch-iphone">
-      <div class="wrap"><p><span>iPhone</span>A desk clock for your meetings.</p></div>
-    </div>
-
-    <section id="iphone" class="iphone">
-      <div class="wrap">
-        <h2 class="section-title">Cadence for iPhone</h2>
-        <p class="section-lede">Put your iPhone on a MagSafe stand and it becomes a desk clock for your meetings. While it's showing, your Mac goes quiet.</p>
-        <div class="phones four">
-          <figure><img src="assets/ios-desk.jpg" alt="iPhone desk mode: Up next, Weekly sync in 4:13, Join Jitsi, and four more meetings later today"><figcaption>Desk mode</figcaption></figure>
-          <figure><img src="assets/ios-prompts.jpg" alt="iPhone desk mode, Welcome to Cadence ends in 11:43, with a New invite card: Budget review, clashes with Team stand-up, Accept, Maybe or Decline"><figcaption>Invites and clashes, on the phone</figcaption></figure>
-          <figure><img src="assets/ios-meltdown.jpg" alt="iPhone full-screen alert, bright red, reading SERIOUSLY. JOIN. NOW., with letters fallen off Design Review and piled at the bottom"><figcaption>The same meltdown</figcaption></figure>
-          <figure><img src="assets/ios-tea.jpg" alt="iPhone desk mode, dimmed: All clear, no more meetings today, time for a nice cup of tea, with the calendar mascot holding a mug"><figcaption>Day done: tea break</figcaption></figure>
-        </div>
-        <div class="feature iphone-detail">
-          <div class="media"><img src="assets/ios-island.jpg" alt="Expanded Dynamic Island: googly calendar icon in red, Started 1:20 ago, Welcome to Cadence, 14:40 to 14:55 on Jitsi, and a red Join button" class="w-440"></div>
-          <div>
-            <ul class="ticks">
-              <li><strong>Desk mode turns on by itself while charging.</strong> The time, a big countdown, a <strong>Join</strong> button and the rest of your day, in portrait or landscape. It dims when nothing's close.</li>
-              <li><strong>Your Mac goes quiet.</strong> While the phone is connected and on screen, banners and reminders go to the phone. Invites and clash prompts show on both, or only the phone if you like; answer on either and the other clears. Pick it up and the Mac is back to normal.</li>
-              <li><strong>Join opens on the Mac</strong> while they're connected, or on the phone when they're not. Snooze or dismiss on either one closes the alert on both.</li>
-              <li><strong>Dynamic Island, Lock Screen and StandBy.</strong> A Live Activity counts down to your next meeting, with a Join button and a googly icon in the calendar's colour. Join on the phone or any Mac and it steps aside; skip a meeting and it turns red and counts up until you join or it gives up.</li>
-              <li><strong>It follows your day.</strong> Coffee and a yawn before work, headphones on for focus time, lunch on a break, and a wave goodbye with a recap at the end of the day. The Live Activity and widgets count down focus time and breaks when no meeting is close.</li>
-              <li><strong>Works on its own too.</strong> It reads its own calendars (iPhone Calendar, Google, Microsoft 365, ICS), keeps the Mac's last agenda for when you're away, and runs its own alerts.</li>
-            </ul>
-            <p class="fine">Pair by scanning a code from <em>Settings → iPhone</em> on the Mac. The two talk directly over an encrypted connection on your Wi-Fi or peer-to-peer, and fall back to Bluetooth when the network can't reach the Mac. No servers involved. Pair several iPhones with one Mac, or one iPhone with several Macs: their agendas merge, and you choose which Mac opens Join. <a href="help.html#pairing">Pairing help →</a></p>
-          </div>
-        </div>
-
-        <div class="feature iphone-detail flip">
-          <div class="media"><img class="phone-wide" src="assets/ios-media.jpg" alt="iPhone desk mode in landscape: Welcome to Cadence ends in 11:21, Join Jitsi, five meetings later today, and a Spotify card playing Midnight Drive"></div>
-          <div>
-            <ul class="ticks">
-              <li><strong>Music on the desk.</strong> In landscape the desk shows whatever's playing: Apple Music or Spotify with artwork and controls (Spotify needs a free developer app of your own: <a href="help.html#spotify">here's how</a>), and anything else, like YouTube Music or a podcast, with pause and play. When a meeting's due, the music fades out, the phone says which meeting it is, and your headphones are free for the Mac to take the call.</li>
-              <li><strong>Your Mac's media keys drive the phone</strong> (optional). Volume, play/pause and skip control the phone while it shows the desk, with a small mini-player. During calls the keys stay with the Mac.</li>
-              <li><strong>Home and Lock Screen widgets.</strong> <em>Next Meeting</em> counts down to your next meeting, with a nervous googly icon and a Join button, and stays on the one you're in until the next is close. In the evening it shows when tomorrow starts.</li>
-              <li><strong>Notes from your assistant</strong> sit beside the countdown, so the agenda, links and bingo card are a glance away.</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <div class="chapter-head" id="ch-assistants">
-      <div class="wrap"><p><span>Assistants</span>Your calendar, for Claude and friends, with notes in the meeting.</p></div>
-    </div>
-
-    <section id="assistants">
-      <div class="wrap feature flip">
-        <div class="media">
-          <div class="assistant-demo" role="img" aria-label="Illustration: you ask your assistant about your afternoon, it checks Cadence, then asks to accept an invite and Cadence shows an Allow, Deny or Always allow card">
-            <div class="bubble you">What's my afternoon like? Can I fit in a 30-minute call?</div>
-            <div class="tools"><span>get_agenda</span><span>find_free_time</span></div>
-            <div class="bubble ai">Three meetings, done by 16:30. You're free 14:00–14:45 for the call. Want me to accept the Q1 Kick-off invite too?</div>
-            <div class="approval">
-              <div class="approval-title">Claude wants to accept <strong>Q1 Kick-off</strong></div>
-              <div class="approval-buttons"><span class="primary">Allow</span><span>Deny</span><span>Always allow</span></div>
-            </div>
-          </div>
-        </div>
-        <div>
-          <h2>Ask your assistant about your day</h2>
-          <p>Cadence includes a local <a href="https://modelcontextprotocol.io">MCP</a> server, so Claude (including Cowork), Cursor, Windsurf, Gemini CLI, Antigravity or any other MCP client on your Mac can read your merged calendar, find free time, reply to invites, pin notes to your meetings, read and add to your own meeting notes, and hear about meetings as they start and end. Keep a calendar to yourself and they never see it.</p>
-          <p>Set it up in one click from <em>Settings → Assistants</em>. Every action pops a card in Cadence first (<strong>Allow</strong>, <strong>Deny</strong> or <strong>Always allow</strong>), and an activity view shows exactly what each assistant did.</p>
-          <p><a href="automations.html">Browse the automation catalog →</a> Ready-made prompts for morning briefings, prep packs, invite triage, follow-ups and more.</p>
-        </div>
-      </div>
-    </section>
-
-
-    <section id="notes">
-      <div class="wrap feature">
-        <div class="media">
-          <div class="drawer-demo" role="img" aria-label="Illustration: the Notes drawer for Launch review, with Prep, Agenda and Bingo tabs; the agenda shows Beta results as the current item, 2 minutes over">
-            <div class="drawer-handle"></div>
-            <div class="drawer-head"><span><b>Launch review</b> · Notes</span><span>11:14</span></div>
-            <div class="drawer-tabs"><span>Prep</span><span class="on">Agenda</span><span>Links</span><span>Bingo</span><span>Actions</span></div>
-            <div class="kmock"><div class="kt">Agenda</div><div class="kag done"><span>Intros</span><b>5m</b></div><div class="kag now"><span>Beta results · Sam</span><b>10m · +2</b></div><div class="kag"><span>Launch date</span><b>15m</b></div><div class="kag"><span>Next steps</span><b>5m</b></div></div>
-            <div class="kmock"><div class="kt">Decisions &amp; actions</div><div class="klog a"><b>Action</b> Fix PAY-412 · Priya · Fri</div></div>
-          </div>
-        </div>
-        <div>
-          <h2>Notes, right in the meeting</h2>
-          <p>Assistants can pin things to a meeting: a prep note, a pre-read with the points to focus on, the links that matter, a timed agenda, a who's-who with photos, talking points, key numbers, a decisions-and-actions log, even a buzzword bingo card. Each one can cite its sources.</p>
-          <p>When the meeting's close, a small <strong>Notes</strong> button appears at the bottom of your Mac's screen and slides up into a drawer. On the iPhone, desk mode shows them beside the countdown. The agenda highlights where you are and shows when you're running over.</p>
-          <p>Tick things off, mark bingo squares or log an action, and the assistant sees it too. Put one on a recurring meeting and it's there every week. <a href="automations.html#kinds">See every kind →</a></p>
-          <p><strong>Take your own notes</strong> under them, in Markdown, with @-mentions of the people in the meeting. Switch it on per meeting or per calendar, then copy or export the notes as a .md file afterwards.</p>
-          <p><strong>Know what needs reading.</strong> Alerts and the menu flag meetings with a pre-read or prep left, each morning brings a <em>Prep for today</em> card, and <em>View Attachments</em> keeps everything for a year.</p>
-        </div>
-      </div>
-    </section>
-
-    <div class="chapter-head" id="ch-more">
-      <div class="wrap"><p><span>More</span>The small things, and where your data goes.</p></div>
-    </div>
-
-    <section>
-      <div class="wrap">
-        <h2 class="section-title">Everything else</h2>
-        <div class="grid">
-          <div class="card"><h3>🔗 Join links from anywhere</h3><p>Zoom, Meet, Teams, Webex, Slack huddles, FaceTime and more — even buried in HTML invites or wrapped in SafeLinks.</p></div>
-          <div class="card"><h3>⌨️ Global join shortcut</h3><p><kbd>⌃⌥⌘J</kbd> joins whatever's starting in the next 10 minutes, or the one you're late for.</p></div>
-          <div class="card"><h3>🗂️ Every calendar</h3><p>macOS Calendar, ICS/webcal feeds, and Google Calendar and Microsoft 365 directly, with as many accounts as you like. Duplicates are merged.</p></div>
-          <div class="card"><h3>🗣️ Wrap-up nudge</h3><p>Five minutes before a meeting ends, a reminder to wrap up, and a warning if the next one starts straight after. Only while you're still on the call.</p></div>
-          <div class="card"><h3>☀️ Morning summary</h3><p>How many meetings you have, when the first starts, when you're done and which invites need a reply. Tomorrow shows up in the evening.</p></div>
-          <div class="card"><h3>🎨 Event colours</h3><p>Uses the colours you set in Google Calendar, Outlook categories or ICS feeds, and lets you recolour Google events from the menu.</p></div>
-          <div class="card"><h3>🧭 The right browser profile</h3><p>Opens each meeting in the right Chrome, Edge, Brave, Vivaldi or Firefox profile (or Firefox container), and brings it to the front: per account, per calendar, or by organiser, like <em>@client.com → Client</em>.</p></div>
-          <div class="card"><h3>🧹 Filters</h3><p>Hide all-day, declined, tentative or link-less events; include or exclude by keyword. Make a calendar <em>agenda only</em> to keep it on screen but out of alerts.</p></div>
-          <div class="card"><h3>😰 An icon with feelings</h3><p>Calm, nervous at 15 minutes, sweating at 5. A little phone appears beside it while your iPhone is paired.</p></div>
-          <div class="card"><h3>📏 A menu bar your way</h3><p>Show the full title, just the countdown or only the icon, and cap how long titles get, so it fits beside everything else up there.</p></div>
-          <div class="card"><h3>👋 Set up in a minute</h3><p>The first launch walks you through calendars, how loud alerts are (with a test alert), launch at login and updates. Skip anything and it waits in the menu as a checklist.</p></div>
-          <div class="card"><h3>🙈 Keep calendars from assistants</h3><p>Hide any calendar from assistants and it's left out of everything they can read. Its meetings still block out time, with no details.</p></div>
-          <div class="card"><h3>🩹 Back on its feet</h3><p>If Cadence ever crashes, it reopens by itself and shows what happened, with a one-click GitHub report you can read and edit first. Nothing is sent unless you send it.</p></div>
-          <div class="card"><h3>🚶 Leave on time</h3><p>Pick when the <em>leave now</em> reminders come for in-person meetings, like 10 minutes before you need to go and again when it's time.</p></div>
-          <div class="card"><h3>⬆️ Keeps itself up to date</h3><p>Hear about new versions with a one-click update, or let it install them in the background and restart when no meeting is close. Every download is checked before it's used, and What's New shows what changed.</p></div>
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <div class="wrap">
-        <div class="privacy-callout">
-          <h2>🔒 Your calendar stays on your Mac</h2>
-          <p>No Cadence accounts, no analytics, no servers. Cadence only talks to the services you connect (like Google, Microsoft 365 and Slack) plus Apple Maps for travel times, GitHub to check for updates (you can turn that off) and, on iPhone, Spotify if you connect it. Slack sign-in passes through a small page on this site that stores nothing. Your iPhone and Mac talk to each other directly over an encrypted link, and assistants reach it through a private local socket with no network port.</p>
-          <a href="privacy.html">Read the privacy policy →</a>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer>
+  <!-- Alerts -->
+  <section id="features">
     <div class="wrap">
-      <nav aria-label="Site">
-        <a href="./" aria-current="page">Home</a>
-        <a href="automations.html">Automations</a>
-        <a href="downloads.html">Download</a>
-        <a href="help.html">Help</a>
-        <a href="privacy.html">Privacy Policy</a>
-        <a href="security.html">Security</a>
-        <a href="https://github.com/lilmuckers/calendar-cadence">GitHub</a>
-      </nav>
-      <span class="copyright">© 2026 Patrick McKinley</span>
+      <div class="head">
+        <div class="side mono"><svg aria-hidden="true"><use href="#googly"/></svg>0:30 · the alert</div>
+        <h2>Hard to miss. Harder to ignore</h2>
+        <p class="sub">Thirty seconds out, every screen gets a countdown and a Join button.</p>
+        <p class="keys"><kbd>Return</kbd> join <kbd>Esc</kbd> dismiss <kbd>⌃⌥⌘J</kbd> join from anywhere</p>
+      </div>
+
+      <div class="pair">
+        <div class="tile dark">
+          <div class="eyebrow mono">Ignore it</div>
+          <h3>It gets upset</h3>
+          <p>Redder, shakier, louder. Three minutes late, the letters fall off.</p>
+          <div class="tile-demo">
+            <div class="late-demo" role="img" aria-label="Illustration: a red, shaking alert reading SERIOUSLY. JOIN. NOW. with letters falling off and piling at the bottom">
+              <div class="late-head">SERIOUSLY. JOIN. NOW.</div>
+              <div class="late-ring"><span>-3</span><span class="loose">:</span><span>1</span><span class="loose2">2</span></div>
+              <div class="late-title">D<span class="gone">e</span>sign Re<span class="gone">v</span>iew</div>
+              <div class="late-pile"><span>e</span><span>v</span><span>N</span><span>i</span><span>O</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="tile">
+          <div class="eyebrow mono">Running late</div>
+          <h3>It tells them for you</h3>
+          <p>One tap sends a note in the meeting’s own chat, Slack or email.</p>
+          <div class="tile-demo">
+            <div class="late-card" role="img" aria-label="Illustration: a Running late card offering to send a message via the Teams meeting chat, with a suggested message and 2, 5 and 10 minute buttons">
+              <div class="late-card-title">Running late? Let them know</div>
+              <div class="late-card-row"><span class="label">Send via</span><span class="pick">Teams meeting chat <em>from Work</em> <b>✓</b></span></div>
+              <div class="late-card-row"><span class="label">Message</span><span class="msg">Just wrapping up my previous meeting — there in 2 mins!</span></div>
+              <div class="late-card-buttons"><span class="primary">2 mins</span><span>5 mins</span><span>10 mins</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="text">
+          <div class="eyebrow mono">Presenting</div>
+          <h3>Never over your slides</h3>
+          <p>Sharing a screen or on a call? You get a quiet banner instead.</p>
+        </div>
+        <img class="crop banner-shot" src="assets/banner.jpg" width="1032" height="240" loading="lazy" alt="Compact banner: Design Review, starts in 0:23, Join">
+      </div>
     </div>
-  </footer>
-  <script src="releases.js?v=3" defer></script>
-  <script src="meltdown.js?v=2" defer></script>
-  <script src="chapters.js?v=1" defer></script>
+  </section>
+
+  <!-- Your day -->
+  <section id="day" class="band-paper">
+    <div class="wrap">
+      <div class="head">
+        <div class="side mono"><svg aria-hidden="true"><use href="#googly"/></svg>9:00 – 17:30 · your day</div>
+        <h2>Your whole day, one click away</h2>
+      </div>
+
+      <div class="pair">
+        <div class="tile">
+          <div class="eyebrow mono">Menu</div>
+          <h3>Today, at a glance</h3>
+          <p>Colour-coded, with Join on everything joinable and travel time for the rest.</p>
+          <div class="tile-shot"><img src="assets/menu.jpg" width="872" height="1392" loading="lazy" alt="Today's agenda dropdown with colour-coded meetings and Join buttons"></div>
+        </div>
+        <div class="tile">
+          <div class="eyebrow mono">Panel</div>
+          <h3>A countdown that floats</h3>
+          <p>Above every window, on every Space. Three sizes; it grows as the meeting gets close.</p>
+          <div class="tile-shot panels">
+            <img src="assets/panel.jpg" width="712" height="296" loading="lazy" alt="Floating countdown panel: Up next, Design Review in 7:19">
+            <div class="panel-row">
+              <img src="assets/panel-compact.jpg" width="568" height="172" loading="lazy" alt="Compact panel: Design Review at 11:00, 7:19, Join">
+              <img src="assets/panel-mini.jpg" width="316" height="140" loading="lazy" alt="Mini panel: 7:19 and a Join button">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="text">
+          <div class="eyebrow mono">Clashes</div>
+          <h3>Double-booked? It asks</h3>
+          <p>Pick the one you want alerts for. Decline the other with a note, from the Mac or the phone.</p>
+        </div>
+        <img class="crop narrow" src="assets/clash.jpg" width="792" height="564" loading="lazy" alt="Double-booked! Which one should I alert you for?">
+      </div>
+
+      <div class="row">
+        <div class="text">
+          <div class="eyebrow mono">Breaks</div>
+          <h3>It sticks up for your lunch</h3>
+          <p>Invites that land on a break say so. When lunch starts, it tells you to go. <a href="help.html#work">Set your hours</a></p>
+        </div>
+        <div class="work-demo" role="img" aria-label="Illustration: an invite for Budget sync flagged Lands on Lunch, 12:30 to 13:30, with Accept, Maybe and Decline buttons; a nudge saying Lunch starts now; and a day strip of meetings, breaks and focus time">
+          <div class="work-card">
+            <div class="wc-title">Budget sync</div>
+            <div class="wc-sub">Tomorrow · 12:45 – 13:15 · from Sam</div>
+            <span class="wc-flag">🥪 Lands on Lunch (12:30 – 13:30)</span>
+            <div class="wc-buttons"><span>Accept</span><span>Maybe</span><span class="primary">Decline</span></div>
+          </div>
+          <div class="work-card nudge"><span class="wc-icon">🥪</span><div><div class="wc-title">Lunch starts now</div><div class="wc-sub">Nothing until 13:30. Go on.</div></div></div>
+          <div class="day-strip" aria-hidden="true"><span class="f" style="flex:2"></span><span class="m" style="flex:1"></span><span class="m" style="flex:1"></span><span class="b" style="flex:1"></span><span class="f" style="flex:2"></span><span class="m" style="flex:1"></span><span class="b" style="flex:.5"></span><span class="m" style="flex:1"></span></div>
+          <div class="day-legend" aria-hidden="true"><span><i style="background:#5e5ce6"></i>Meetings</span><span><i style="background:#ff9f0a"></i>Breaks</span><span><i style="background:#30a14e"></i>Focus time</span></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="text">
+          <div class="eyebrow mono">Invites</div>
+          <h3>RSVP over breakfast</h3>
+          <p>Every waiting invite in one morning card. Accept, Maybe or Decline, straight to Google and Microsoft 365.</p>
+        </div>
+        <img class="crop narrow" src="assets/invites.jpg" width="832" height="884" loading="lazy" alt="Good morning! RSVP time: three invites with Accept, Maybe and Decline buttons and a colour picker">
+      </div>
+    </div>
+  </section>
+
+  <!-- iPhone -->
+  <section id="iphone" class="band-ink">
+    <div class="wrap">
+      <div class="head">
+        <div class="side mono"><svg aria-hidden="true"><use href="#googly"/></svg>On the desk · iPhone</div>
+        <h2>A desk clock for your meetings</h2>
+        <p class="sub">Put your iPhone on a stand. It counts down, shows your day, and your Mac goes quiet.</p>
+      </div>
+      <div class="bezels">
+        <figure class="bezel"><img src="assets/ios-desk.jpg" width="600" height="1304" loading="lazy" alt="iPhone desk mode: Up next, Weekly sync in 4:13, Join Jitsi, and four more meetings later today"><figcaption class="mono">Desk mode</figcaption></figure>
+        <figure class="bezel mid"><img src="assets/ios-prompts.jpg" width="600" height="1304" loading="lazy" alt="iPhone desk mode with a New invite card: Budget review, clashes with Team stand-up, Accept, Maybe or Decline"><figcaption class="mono">Invites &amp; clashes</figcaption></figure>
+        <figure class="bezel"><img src="assets/ios-meltdown.jpg" width="600" height="1304" loading="lazy" alt="iPhone full-screen alert, bright red, reading SERIOUSLY. JOIN. NOW., with letters fallen off Design Review and piled at the bottom"><figcaption class="mono">The same meltdown</figcaption></figure>
+        <figure class="bezel mid"><img src="assets/ios-tea.jpg" width="600" height="1304" loading="lazy" alt="iPhone desk mode, dimmed: All clear, no more meetings today, time for a nice cup of tea"><figcaption class="mono">Day done</figcaption></figure>
+      </div>
+      <div class="pair after">
+        <div class="tile">
+          <div class="eyebrow mono">Live Activity</div>
+          <h3>On the Lock Screen and Dynamic Island</h3>
+          <div class="tile-shot"><img src="assets/ios-island.jpg" width="800" height="317" loading="lazy" alt="Expanded Dynamic Island: Started 1:20 ago, Welcome to Cadence, 14:40 to 14:55 on Jitsi, and a red Join button"></div>
+        </div>
+        <div class="tile">
+          <div class="eyebrow mono">Landscape</div>
+          <h3>Music fades out when it’s time</h3>
+          <div class="tile-shot"><img src="assets/ios-media.jpg" width="1100" height="506" loading="lazy" alt="iPhone desk mode in landscape: Welcome to Cadence ends in 11:21, Join Jitsi, five meetings later today, and a Spotify card playing Midnight Drive"></div>
+        </div>
+      </div>
+      <ul class="things three after">
+        <li><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg><h3>Join opens on the Mac</h3><p>Snooze on either, both clear.</p></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg><h3>Widgets</h3><p>Next meeting on your Home and Lock Screen.</p></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><h3>Direct, encrypted</h3><p>Pairs with a QR code. No servers. <a href="help.html#pairing">Pairing help</a></p></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Assistants -->
+  <section id="assistants">
+    <div class="wrap">
+      <div class="head">
+        <div class="side mono"><svg aria-hidden="true"><use href="#googly"/></svg>Ask · assistants</div>
+        <h2>Your calendar, for Claude and friends</h2>
+        <p class="sub">A local MCP server for Claude, Cursor, Gemini CLI and more. Every action asks you first.</p>
+      </div>
+      <div class="pair">
+        <div class="tile dark">
+          <div class="eyebrow mono">Ask</div>
+          <h3>“What’s my afternoon like?”</h3>
+          <div class="tile-demo">
+            <div class="assistant-demo" role="img" aria-label="Illustration: you ask your assistant about your afternoon, it checks Cadence, then asks to accept an invite and Cadence shows an Allow, Deny or Always allow card">
+              <div class="bubble you">What’s my afternoon like? Can I fit in a 30-minute call?</div>
+              <div class="tools"><span>get_agenda</span><span>find_free_time</span></div>
+              <div class="bubble ai">Three meetings, done by 16:30. You’re free 14:00–14:45. Accept the Q1 Kick-off invite too?</div>
+              <div class="approval">
+                <div class="approval-title">Claude wants to accept <strong>Q1 Kick-off</strong></div>
+                <div class="approval-buttons"><span class="primary">Allow</span><span>Deny</span><span>Always allow</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="tile dark">
+          <div class="eyebrow mono">Notes</div>
+          <h3>Prep, pinned to the meeting</h3>
+          <div class="tile-demo">
+            <div class="drawer-demo" role="img" aria-label="Illustration: the Notes drawer for Launch review, with Prep, Agenda and Bingo tabs; the agenda shows Beta results as the current item, 2 minutes over">
+              <div class="drawer-handle"></div>
+              <div class="drawer-head"><span><b>Launch review</b> · Notes</span><span>11:14</span></div>
+              <div class="drawer-tabs"><span>Prep</span><span class="on">Agenda</span><span>Links</span><span>Bingo</span><span>Actions</span></div>
+              <div class="kmock"><div class="kt">Agenda</div><div class="kag done"><span>Intros</span><b>5m</b></div><div class="kag now"><span>Beta results · Sam</span><b>10m · +2</b></div><div class="kag"><span>Launch date</span><b>15m</b></div><div class="kag"><span>Next steps</span><b>5m</b></div></div>
+              <div class="kmock"><div class="kt">Decisions &amp; actions</div><div class="klog a"><b>Action</b> Fix PAY-412 · Priya · Fri</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="more-link"><a href="automations.html">Browse ready-made automations <svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
+    </div>
+  </section>
+
+  <!-- The small things -->
+  <section id="more" class="band-paper">
+    <div class="wrap">
+      <div class="head-split">
+        <div class="head">
+          <h2>And the small things</h2>
+          <p class="sub">An icon with feelings. Calm, nervous at 15 minutes, sweating at 5.</p>
+        </div>
+        <div class="moods"><img src="assets/moods.png" width="720" height="220" loading="lazy" alt="The menu bar icon in three moods: calm, nervous at 15 minutes, sweating at 5 minutes"></div>
+      </div>
+      <ul class="things three">
+        <li><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg><h3>Finds the join link</h3><p>Zoom, Meet, Teams, Webex, Slack, FaceTime. Even inside SafeLinks.</p></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg><h3>Menu bar your way</h3><p>Full title, just the countdown, or only the icon.</p></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg><h3>Every calendar</h3><p>macOS Calendar, Google, Microsoft 365, ICS. Duplicates merged.</p></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg><h3>Wrap-up nudge</h3><p>Five minutes before the end, if you’re still on the call.</p></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg><h3>Morning summary</h3><p>How many meetings, and when you’re done.</p></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><h3>Leave on time</h3><p>Live travel time for in-person meetings.</p></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-compass"/></svg><h3>Right browser profile</h3><p>Each meeting opens in the Chrome, Edge or Firefox profile it belongs to.</p></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg><h3>Your colours</h3><p>From Google, Outlook or ICS. Recolour from the menu.</p></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-filter"/></svg><h3>Filters</h3><p>Hide all-day, declined or link-less events.</p></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-eye-off"/></svg><h3>Private calendars</h3><p>Hide any calendar from assistants.</p></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><h3>Set up in a minute</h3><p>A first-run walk-through, with a test alert.</p></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-rotate"/></svg><h3>Keeps itself current</h3><p>Updates when no meeting is close.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Better with Reprise -->
+  <section id="reprise" class="reprise">
+    <div class="wrap">
+      <div class="reprise-card">
+        <div class="reprise-text">
+          <div class="side mono"><img src="assets/reprise/icon-512.png" alt="" width="20" height="20">Better with Reprise</div>
+          <h2>Cadence gets you there. Reprise remembers what was said</h2>
+          <p class="sub">Cadence Reprise records the call, works out who said what and writes the notes, on your Mac. With Cadence, every recording gets the real meeting title, attendees and your notes.</p>
+          <div class="ctas">
+            <a class="button primary" href="https://reprise.patrick-mckinley.com/">Meet Cadence Reprise <svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          </div>
+          <p class="req">Free · beta · Mac and iPhone</p>
+        </div>
+        <a class="reprise-shot" href="https://reprise.patrick-mckinley.com/" tabindex="-1" aria-hidden="true">
+          <picture>
+            <source srcset="assets/reprise/summary-dark.png" media="(prefers-color-scheme: dark)">
+            <img src="assets/reprise/summary-light.png" width="1400" height="957" loading="lazy" alt="">
+          </picture>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Privacy -->
+  <section id="privacy" class="privacy band-ink">
+    <div class="wrap grid2">
+      <h2>Your calendar stays on your Mac</h2>
+      <div>
+        <p>No accounts, no analytics, no servers. Cadence only talks to the calendars and apps you connect.</p>
+        <p>Your iPhone and Mac talk directly over an encrypted link. Assistants connect through a private local socket, with no network port.</p>
+        <p class="links"><a href="privacy.html">Privacy policy</a> · <a href="security.html">How it’s secured</a></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Get it -->
+  <section id="get">
+    <div class="wrap get">
+      <img src="assets/icon-512.png" alt="" width="88" height="88">
+      <div>
+        <h2>Free, for Mac</h2>
+        <p class="sub">iPhone on the App Store soon. Android after that.</p>
+      </div>
+      <div class="ctas">
+        <a class="button primary" href="downloads.html"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav aria-label="Site">
+      <a href="./" aria-current="page">Home</a>
+      <a href="automations.html">Automations</a>
+      <a href="downloads.html">Download</a>
+      <a href="help.html">Help</a>
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="security.html">Security</a>
+      <a href="https://reprise.patrick-mckinley.com/">Cadence Reprise</a>
+      <a href="https://github.com/lilmuckers/calendar-cadence">GitHub</a>
+    </nav>
+    <span class="copyright">© 2026 Patrick McKinley</span>
+  </div>
+</footer>
+
+<script src="releases.js?v=3" defer></script>
+<script src="meltdown.js?v=2" defer></script>
+<script>
+  // Reveal blocks as they scroll into view: once each, gently, with siblings a beat apart.
+  (function () {
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var els = Array.prototype.slice.call(document.querySelectorAll(
+      ".head, .row > *, .tile, .bezel, .things li, .reprise-card, .privacy .grid2 > *, .get > *, .moods"));
+    els.forEach(function (el) {
+      el.setAttribute("data-reveal", "");
+      var i = 0;
+      for (var c = el.parentElement.firstElementChild; c && c !== el; c = c.nextElementSibling) if (els.indexOf(c) >= 0) i++;
+      if (i) el.style.setProperty("--d", Math.min(i, 6) * 70 + "ms");
+    });
+    if (!("IntersectionObserver" in window)) { els.forEach(function (el) { el.classList.add("in"); }); return; }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
+    els.forEach(function (el) { io.observe(el); });
+  })();
+</script>
 </body>
 </html>
