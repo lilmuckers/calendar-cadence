@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="Support/AppIcon.png" width="160" alt="Cadence app icon: a panicking calendar page with googly eyes shouting LATE!">
+<img src="Support/AppIcon.png" width="160" alt="Cadence app icon: a calendar page with a worried face">
 
 # Cadence
 

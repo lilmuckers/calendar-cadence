@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF5E8A"/>
+      <stop offset="0.5" stop-color="#FF9A3C"/>
+      <stop offset="1" stop-color="#FFD23F"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.48" r="0.55">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="squircle"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <clipPath id="page"><rect x="8" y="10" width="48" height="46" rx="9"/></clipPath>
+    <clipPath id="mouth"><path d="M27.6 44.2 Q32 45.6 36.4 44.2 Q35.8 50.2 32 50.2 Q28.2 50.2 27.6 44.2 Z"/></clipPath>
+    <filter id="tile" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.28"/>
+    </filter>
+    <!-- in the face's 64-point units: about 18 px down and 21 px soft at icon size -->
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="1.4" stdDeviation="1.6" flood-color="#5A1030" flood-opacity="0.4"/>
+    </filter>
+  </defs>
+
+  <!-- background -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#FF9A3C" filter="url(#tile)"/>
+  <g clip-path="url(#squircle)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#bg)"/>
+    <!-- the old icon's panic burst, kept faint -->
+    <g fill="#fff" opacity="0.07" transform="translate(512 500)">
+      <path id="ray" d="M0 0 L-60 -700 L60 -700 Z"/>
+      <use href="#ray" transform="rotate(30)"/><use href="#ray" transform="rotate(60)"/>
+      <use href="#ray" transform="rotate(90)"/><use href="#ray" transform="rotate(120)"/>
+      <use href="#ray" transform="rotate(150)"/><use href="#ray" transform="rotate(180)"/>
+      <use href="#ray" transform="rotate(210)"/><use href="#ray" transform="rotate(240)"/>
+      <use href="#ray" transform="rotate(270)"/><use href="#ray" transform="rotate(300)"/>
+      <use href="#ray" transform="rotate(330)"/>
+    </g>
+    <rect x="100" y="100" width="824" height="824" fill="url(#glow)"/>
+  </g>
+
+  <!-- The googly calendar page (GooglyIcon / MenuBarIcon's character), on a 64-point grid,
+       leaning forward like it's hurrying to a meeting. -->
+  <g transform="translate(512 520) rotate(4) scale(13) translate(-32 -31)" filter="url(#shadow)">
+    <!-- page and its red header band -->
+    <rect x="8" y="10" width="48" height="46" rx="9" fill="#FFFFFF"/>
+    <rect x="8" y="10" width="48" height="10.5" fill="#FF3B47" clip-path="url(#page)"/>
+    <!-- binder rings -->
+    <rect x="18.2" y="5" width="3.6" height="10" rx="1.8" fill="#3A3A4A"/>
+    <rect x="42.2" y="5" width="3.6" height="10" rx="1.8" fill="#3A3A4A"/>
+    <!-- blush -->
+    <ellipse cx="14.6" cy="44.2" rx="3.2" ry="1.8" fill="#FF8FA3" opacity="0.55"/>
+    <ellipse cx="49.4" cy="44.2" rx="3.2" ry="1.8" fill="#FF8FA3" opacity="0.55"/>
+    <!-- eyes: the left bigger, both glancing up and to the right -->
+    <circle cx="23.5" cy="34.2" r="8" fill="#fff" stroke="#1D1D2B" stroke-width="1.8"/>
+    <circle cx="25.4" cy="32.6" r="3.7" fill="#1D1D2B"/>
+    <circle cx="26.5" cy="31.5" r="1.1" fill="#fff"/>
+    <circle cx="42" cy="35.2" r="6.8" fill="#fff" stroke="#1D1D2B" stroke-width="1.8"/>
+    <circle cx="43.6" cy="33.9" r="3.1" fill="#1D1D2B"/>
+    <circle cx="44.5" cy="33" r="0.95" fill="#fff"/>
+    <!-- worried brows, raised toward the middle -->
+    <path d="M16.8 25.8 Q21.4 23.4 26.2 22.6 M37.8 22.8 Q42.6 23.6 47.4 26" fill="none" stroke="#1D1D2B" stroke-width="1.8" stroke-linecap="round"/>
+    <!-- a small open "oh!" grin -->
+    <path d="M27.6 44.2 Q32 45.6 36.4 44.2 Q35.8 50.2 32 50.2 Q28.2 50.2 27.6 44.2 Z" fill="#3B0A1E"/>
+    <ellipse cx="32.2" cy="50" rx="2.8" ry="1.9" fill="#FF6F91" clip-path="url(#mouth)"/>
+  </g>
+</svg>
